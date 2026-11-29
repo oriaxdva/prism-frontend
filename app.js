@@ -1,835 +1,699 @@
-/* Prism — логика фронтенда. Вход, мессенджер, друзья, группы, профиль. */
-
+/* Prism frontend: единый движок для входа и панели */
+"use strict";
 const API = "http://127.0.0.1:5000";
-const THEMES = ["midnight", "ocean", "forest", "sunset", "grape", "mono"];
+const THEMES = ["neon", "matrix", "synthwave", "ember", "ice", "aqua"];
 const EMOJIS = ["👍", "❤️", "🔥", "😂", "😮", "😢"];
 
-const $ = (id) => document.getElementById(id);
+let token = localStorage.getItem("prism_token") || "";
+let me = null;
+let chats = [], groups = [], friends = [];
+let current = null;      // {type:'dm'|'group', id, title}
+let selected = new Set();
+let pollTimer = null;
+let groupCtx = null;     // {role,title,perms,members}
 
-let state = {
-  me: null,
-  view: "dashboard",
-  chats: [], chatsFiltered: [],
-  activeChat: null, chatMessages: [],
-  groups: [], activeGroup: null, groupInfo: null, groupMessages: [],
-  friends: [], requests: [],
-  selected: [],           // выделенные сообщения для пересылки
-  forwardSource: null,    // "chat" | "group"
-  replyTarget: null,
-};
-
-/* ---------- Сеть ---------- */
-
+function $(id) { return document.getElementById(id); }
+function esc(s) {
+  return String(s == null ? "" : s)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
 async function api(path, opts = {}) {
-  opts.credentials = "include";
-  if (opts.body && typeof opts.body === "object") {
-    opts.body = JSON.stringify(opts.body);
-    opts.headers = { "Content-Type": "application/json" };
-  }
-  const r = await fetch(API + path, opts);
+  const headers = { "Content-Type": "application/json" };
+  if (token) headers["Authorization"] = "Bearer " + token;
+  const res = await fetch(API + path, { ...opts, headers });
   let data = {};
-  try { data = await r.json(); } catch (e) {}
-  if (!r.ok) throw new Error(data.message || data.error || "Ошибка сервера");
+  try { data = await res.json(); } catch (e) {}
+  if (!res.ok || data.ok === false) throw new Error(data.error || "Ошибка сервера");
   return data;
 }
-
-function toast(text, ms = 3000) {
-  const t = $("toast");
-  t.textContent = text;
-  t.classList.remove("hidden");
-  clearTimeout(t._h);
-  t._h = setTimeout(() => t.classList.add("hidden"), ms);
+function toast(msg, type = "info") {
+  const w = $("toast-wrap");
+  if (!w) { alert(msg); return; }
+  const t = document.createElement("div");
+  t.className = "toast " + type;
+  t.textContent = msg;
+  w.appendChild(t);
+  setTimeout(() => t.classList.add("show"), 10);
+  setTimeout(() => { t.classList.remove("show"); setTimeout(() => t.remove(), 300); }, 3200);
 }
-
-/* ---------- Страница входа ---------- */
-
-function onIndex() { return !!$("login-username"); }
-
-function switchAuth(which) {
-  const login = which === "login";
-  $("login-view").classList.toggle("hidden", !login);
-  $("register-view").classList.toggle("hidden", login);
+function applyTheme(t) {
+  if (!THEMES.includes(t)) t = "neon";
+  document.body.dataset.theme = t;
+  localStorage.setItem("prism_theme", t);
+  const b = $("btn-theme-cycle");
+  if (b) b.textContent = "ТЕМА: " + t.toUpperCase();
+  const p = $("theme-picker");
+  if (p) [...p.children].forEach(c => c.classList.toggle("active", c.dataset.theme === t));
 }
-
-if (onIndex()) {
-  $("login-btn").onclick = doLogin;
-  $("register-btn").onclick = doRegister;
-  $("recover-btn").onclick = doRecover;
-  $("login-password").addEventListener("keydown", (e) => { if (e.key === "Enter") doLogin(); });
-  $("recover-code").addEventListener("keydown", (e) => { if (e.key === "Enter") doRecover(); });
-  api("/me").then(() => { location.href = "main.html"; }).catch(() => {});
+function nextTheme() {
+  const cur = localStorage.getItem("prism_theme") || "neon";
+  applyTheme(THEMES[(THEMES.indexOf(cur) + 1) % THEMES.length]);
 }
+function show(el, on = true) { if (el) el.classList.toggle("hidden", !on); }
+function timeOf(s) { return (s || "").slice(11, 16) || ""; }
 
-async function doLogin() {
-  const err = $("login-error");
-  err.textContent = "";
-  try {
-    const d = await api("/login", { method: "POST", body: {
-      username: $("login-username").value, password: $("login-password").value }});
-    location.href = "main.html";
-  } catch (e) {
-    err.textContent = e.message;
-    if (e.message.includes("секретный код")) {
-      $("recover-block").classList.remove("hidden");
-      $("recover-code").focus();
+/* ================= AUTH PAGE ================= */
+function bindAuth() {
+  if (!$("tab-login")) return;
+  const tabs = { login: ["view-login", "tab-login"], register: ["view-register", "tab-register"] };
+  function switchTo(name) {
+    for (const k in tabs) {
+      show($(tabs[k][0]), k === name);
+      $(tabs[k][1]).classList.toggle("active", k === name);
     }
+    show($("view-recover"), false);
+    show($("auth-error"), false);
   }
-}
-
-async function doRecover() {
-  const err = $("recover-error");
-  err.textContent = "";
-  try {
-    await api("/recover", { method: "POST", body: {
-      username: $("login-username").value, code: $("recover-code").value }});
+  $("tab-login").onclick = () => switchTo("login");
+  $("tab-register").onclick = () => switchTo("register");
+  $("btn-go-register").onclick = () => switchTo("register");
+  $("btn-go-login").onclick = () => switchTo("login");
+  $("btn-go-login2").onclick = () => switchTo("login");
+  $("btn-go-recover").onclick = () => {
+    show($("view-login"), false); show($("view-register"), false);
+    show($("view-recover"), true);
+    show($("auth-error"), false);
+  };
+  function showErr(m) { const e = $("auth-error"); e.textContent = m; show(e, true); }
+  async function finish(tok, user) {
+    token = tok; localStorage.setItem("prism_token", tok);
     location.href = "main.html";
-  } catch (e) { err.textContent = e.message; }
-}
-
-async function doRegister() {
-  const err = $("register-error");
-  err.textContent = "";
-  if ($("reg-password").value !== $("reg-password2").value) {
-    err.textContent = "Пароли не совпадают"; return;
   }
-  try {
-    await api("/register", { method: "POST", body: {
-      username: $("reg-username").value, password: $("reg-password").value }});
-    location.href = "main.html";
-  } catch (e) { err.textContent = e.message; }
+  $("view-login").onsubmit = async (e) => {
+    e.preventDefault();
+    try {
+      const r = await api("/login", { method: "POST", body: JSON.stringify({ nick: $("login-nick").value.trim(), password: $("login-pass").value }) });
+      finish(r.token);
+    } catch (ex) {
+      showErr(ex.message);
+      if (ex.message.includes("Неверный")) show($("btn-go-recover"), true);
+    }
+  };
+  $("view-register").onsubmit = async (e) => {
+    e.preventDefault();
+    if ($("reg-pass").value !== $("reg-pass2").value) return showErr("Пароли не совпадают");
+    try {
+      await api("/register", { method: "POST", body: JSON.stringify({ nick: $("reg-nick").value.trim(), password: $("reg-pass").value }) });
+      const r = await api("/login", { method: "POST", body: JSON.stringify({ nick: $("reg-nick").value.trim(), password: $("reg-pass").value }) });
+      finish(r.token);
+    } catch (ex) { showErr(ex.message); }
+  };
+  $("view-recover").onsubmit = async (e) => {
+    e.preventDefault();
+    try {
+      const r = await api("/recover", { method: "POST", body: JSON.stringify({ nick: $("rec-nick").value.trim(), code: $("rec-code").value }) });
+      finish(r.token);
+    } catch (ex) { showErr(ex.message); }
+  };
 }
 
-/* ---------- Панель ---------- */
-
-function onPanel() { return !!document.querySelector(".sidebar"); }
-
-function setTheme(name) {
-  if (!THEMES.includes(name)) name = "midnight";
-  document.body.dataset.theme = name;
-  document.querySelectorAll(".theme-dot").forEach(d =>
-    d.classList.toggle("active", d.dataset.theme === name));
-  localStorage.setItem("prism-theme", name);
-  if (state.me) api("/profile", { method: "PUT", body: { theme: name } }).catch(() => {});
+/* ================= MAIN PAGE ================= */
+function bindMain() {
+  if (!$("sb-user-nick")) return;
+  document.querySelectorAll(".nav-btn").forEach(b => b.onclick = () => showView(b.dataset.view));
+  $("btn-theme-cycle").onclick = nextTheme;
+  $("btn-logout").onclick = async () => {
+    try { await api("/logout", { method: "POST" }); } catch (e) {}
+    localStorage.removeItem("prism_token");
+    location.href = "index.html";
+  };
+  $("btn-home-chats").onclick = () => showView("chats");
+  $("btn-home-groups").onclick = () => showView("groups");
+  document.querySelectorAll("[data-close]").forEach(b => b.onclick = () => closeModal(b.closest(".modal").id));
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") { document.querySelectorAll(".modal:not(.hidden)").forEach(m => m.classList.add("hidden")); show($("emoji-picker"), false); }
+  });
+  // чат
+  $("btn-send").onclick = sendDm;
+  $("chat-input").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendDm(); } });
+  $("chat-back").onclick = () => { show($("chat-window"), false); show($("chat-empty"), true); current = null; loadChats(); };
+  $("btn-forward-open").onclick = () => openForward("dm");
+  $("btn-forward-clear").onclick = () => { selected.clear(); renderMessages(); updateForwardBar("dm"); };
+  // группа
+  $("btn-g-send").onclick = sendGroup;
+  $("g-input").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendGroup(); } });
+  $("group-back").onclick = () => { show($("group-window"), false); show($("group-empty"), true); current = null; loadGroups(); };
+  $("btn-g-forward-open").onclick = () => openForward("group");
+  $("btn-g-forward-clear").onclick = () => { selected.clear(); renderGroupMessages(); updateForwardBar("group"); };
+  $("btn-create-group").onclick = () => { $("inp-group-name").value = ""; openModal("modal-create-group"); };
+  $("btn-create-group-ok").onclick = createGroup;
+  $("btn-join-group").onclick = joinGroup;
+  $("btn-toggle-members").onclick = () => show($("members-panel"), $("members-panel").classList.contains("hidden"));
+  $("btn-invite-copy").onclick = copyInvite;
+  $("btn-rename").onclick = renameGroup;
+  $("btn-show-perms").onclick = openPerms;
+  $("btn-perms-ok").onclick = savePerms;
+  $("btn-promote-ok").onclick = savePromote;
+  $("btn-leave-group").onclick = leaveGroup;
+  $("btn-delete-group").onclick = deleteGroup;
+  $("member-search-inp").addEventListener("input", searchMembers);
+  $("btn-confirm-ok").onclick = () => { closeModal("modal-confirm"); if (window._confirmCb) window._confirmCb(); };
+  // профиль
+  $("btn-change-pass").onclick = changePass;
+  $("btn-save-rec").onclick = saveRec;
+  document.querySelectorAll('input[name="privacy"]').forEach(r => r.onchange = savePrivacy);
+  // безопасность
+  $("btn-refresh-sec").onclick = loadSecurity;
+  $("btn-revoke-all").onclick = revokeAll;
 }
 
 function showView(name) {
-  state.view = name;
-  document.querySelectorAll(".view").forEach(v => v.classList.toggle("active", v.id === "view-" + name));
-  document.querySelectorAll(".nav-btn[data-view]").forEach(b =>
-    b.classList.toggle("active", b.dataset.view === name));
-  refreshView();
+  document.querySelectorAll(".panel").forEach(p => p.classList.add("hidden"));
+  show($("view-" + name), true);
+  document.querySelectorAll(".nav-btn").forEach(b => b.classList.toggle("active", b.dataset.view === name));
+  if (name === "chats") loadChats();
+  if (name === "groups") loadGroups();
+  if (name === "requests") loadRequests();
+  if (name === "security") loadSecurity();
+  if (name === "profile") loadProfile();
+  if (name === "home") loadHome();
 }
+function openModal(id) { $(id).classList.remove("hidden"); }
+function closeModal(id) { $(id).classList.add("hidden"); }
+function confirmBox(text, cb) { $("confirm-text").textContent = text; window._confirmCb = cb; openModal("modal-confirm"); }
 
-function switchToPanel(d) {
-  state.me = d;
-  $("side-username").textContent = d.username;
-  $("side-status").textContent = d.status || "";
-  $("side-avatar").textContent = d.username.slice(0, 2).toUpperCase();
-  setTheme(d.theme);
-  showView("dashboard");
-  pollLoop();
+/* ---------- данные ---------- */
+async function enterMain() {
+  $("sb-user-nick").textContent = me.nick;
+  $("sb-avatar").textContent = me.nick[0].toUpperCase();
+  applyTheme(localStorage.getItem("prism_theme") || "neon");
+  buildThemePicker();
+  buildEmojiPicker();
+  loadHome();
+  pollTimer = setInterval(async () => {
+    try {
+      await refreshBadges();
+      if (current) current.type === "dm" ? refreshCurrent("dm") : refreshCurrent("group");
+    } catch (e) {}
+  }, 3000);
 }
-
-if (onPanel()) {
-  api("/me").then(switchToPanel).catch(() => { location.href = "index.html"; });
-
-  document.querySelectorAll(".nav-btn[data-view]").forEach(b =>
-    b.onclick = () => showView(b.dataset.view));
-  document.querySelectorAll(".theme-dot").forEach(d =>
-    d.onclick = () => setTheme(d.dataset.theme));
-  $("logout-btn").onclick = async () => {
-    await api("/logout", { method: "POST" }).catch(() => {});
-    location.href = "index.html";
-  };
-  $("help-btn").onclick = () => toast("Prism: чаты, друзья, группы. Профиль — ник, пароль, приватность, секретный код.");
-
-  bindChats();
-  bindFriends();
-  bindGroups();
-  bindProfile();
-  bindForwardModal();
-  bindEmojiPicker();
+async function refreshBadges() {
+  const [c, g, r] = await Promise.all([api("/chats"), api("/groups"), api("/friends/requests")]);
+  chats = c.chats; groups = g.groups;
+  const bu = chats.reduce((s, x) => s + x.unread, 0) + groups.reduce((s, x) => s + x.unread, 0);
+  badge("badge-chats", bu);
+  badge("badge-groups", groups.reduce((s, x) => s + x.unread, 0));
+  badge("badge-requests", r.incoming.length);
+  if ($("view-chats").classList.contains("hidden") === false) renderChatsList();
+  if ($("view-groups").classList.contains("hidden") === false) renderGroupsList();
+  if ($("view-home").classList.contains("hidden") === false) loadHome();
 }
+function badge(id, n) { const b = $(id); b.textContent = n; show(b, n > 0); }
 
-async function pollLoop() {
+/* ---------- HOME ---------- */
+async function loadHome() {
+  $("home-greet") && ($("home-greet").textContent = "// NODE: " + me.nick.toUpperCase());
   try {
-    const [chats, friends, req, events] = await Promise.all([
-      api("/chats"), api("/friends"), api("/friends/requests"), api("/events")]);
-    state.chats = chats.chats;
-    state.friends = friends.friends;
-    state.requests = req.requests;
-    renderBadges();
-    if (state.view === "dashboard") renderDashboard(events.events);
-    if (state.view === "chats") { renderChatList(); if (state.activeChat) refreshActiveChat(); }
-    if (state.view === "friends") renderFriends();
-    if (state.view === "groups") { renderGroupList(); if (state.activeGroup) refreshActiveGroup(); }
-  } catch (e) { /* сеть моргнула — попробуем в следующий тик */ }
-  setTimeout(pollLoop, 3000);
+    const [c, g, f] = await Promise.all([api("/chats"), api("/groups"), api("/friends")]);
+    const st = [["ЧАТЫ", c.chats.length], ["ГРУППЫ", g.groups.length], ["ДРУЗЬЯ", f.friends.length],
+                ["НЕПРОЧИТАНО", c.chats.reduce((s, x) => s + x.unread, 0) + g.groups.reduce((s, x) => s + x.unread, 0)]];
+    $("home-stats").innerHTML = st.map(s => `<div class="stat glass"><b>${s[1]}</b><span>${s[0]}</span></div>`).join("");
+    const act = [...c.chats, ...g.groups.map(x => ({ ...x, nick: x.name, friend_id: x.id, isGroup: true, last_who: x.last_who, last: x.last, last_time: x.last_time, unread: x.unread }))]
+      .filter(x => x.last_time).sort((a, b) => (b.last_time || "").localeCompare(a.last_time || "")).slice(0, 8);
+    $("home-recent").innerHTML = act.length ? act.map(x => `
+      <div class="row-item" data-open="${x.isGroup ? "g" : "c"}" data-id="${x.friend_id}">
+        <div class="avatar small">${x.isGroup ? "◈" : esc((x.nick || "?")[0].toUpperCase())}</div>
+        <div class="row-info"><b>${esc(x.isGroup ? x.name : x.nick)}</b>
+        <span>${x.unread ? `<i class="unread-tag">+${x.unread}</i> ` : ""}${esc((x.last || "").slice(0, 60))}</span></div>
+        <span class="row-time">${timeOf(x.last_time)}</span>
+      </div>`).join("") : `<div class="empty-state small">[ пусто. начни переписку в разделе «Чаты» ]</div>`;
+    document.querySelectorAll("#home-recent [data-open]").forEach(r => r.onclick = () => {
+      showView(r.dataset.open === "g" ? "groups" : "chats");
+      setTimeout(() => (r.dataset.open === "g" ? openGroup : openChat)(+r.dataset.id), 50);
+    });
+  } catch (e) { toast(e.message, "err"); }
 }
 
-function renderBadges() {
-  const unread = state.chats.reduce((s, c) => s + (c.unread || 0), 0);
-  setBadge("badge-chats", unread);
-  setBadge("badge-friends", state.requests.length);
-  const groupUnread = state.chats.filter(c => c.is_group).reduce((s, c) => s + (c.unread || 0), 0);
-  setBadge("badge-groups", groupUnread);
+/* ---------- ЧАТЫ ---------- */
+async function loadChats() { const r = await api("/chats"); chats = r.chats; renderChatsList(); }
+function renderChatsList() {
+  $("chats-list").innerHTML = chats.length ? chats.map(c => `
+    <div class="row-item ${current && current.type === "dm" && current.id === c.id ? "active" : ""}" data-chat="${c.id}">
+      <div class="avatar small">${esc(c.nick[0].toUpperCase())}</div>
+      <div class="row-info"><b>${esc(c.nick)}</b><span>${c.last_mine ? "ты: " : ""}${esc((c.last || "…").slice(0, 40))}</span></div>
+      <div class="row-right"><span class="row-time">${timeOf(c.last_time)}</span>${c.unread ? `<i class="unread">${c.unread}</i>` : ""}</div>
+    </div>`).join("") : `<div class="empty-state small">[ нет чатов. добавь друга в разделе «Заявки» ]</div>`;
+  document.querySelectorAll("#chats-list [data-chat]").forEach(r => r.onclick = () => openChat(+r.dataset.chat));
 }
-
-function setBadge(id, n) {
-  const b = $(id);
-  if (!b) return;
-  b.textContent = n > 0 ? n : "";
-  b.classList.toggle("hidden", !(n > 0));
-}
-
-async function refreshView() {
-  if (state.view === "dashboard") {
-    const [chats, friends, req] = await Promise.all([
-      api("/chats"), api("/friends"), api("/friends/requests")]).catch(() => [null, null, null]) || [];
-    if (chats) { state.chats = chats.chats; state.friends = friends.friends; state.requests = req.requests; renderBadges(); }
-    const e = await api("/events").catch(() => ({ events: [] }));
-    renderDashboard(e.events);
-  }
-  if (state.view === "chats") { const d = await api("/chats"); state.chats = d.chats; renderChatList(); if (state.activeChat) refreshActiveChat(); }
-  if (state.view === "friends") { await loadFriendsData(); renderFriends(); }
-  if (state.view === "groups") { renderGroupList(); if (state.activeGroup) refreshActiveGroup(); }
-  if (state.view === "profile") loadProfile();
-}
-
-function renderDashboard(events) {
-  $("m-unread").textContent = state.chats.reduce((s, c) => s + (c.unread || 0), 0);
-  $("m-friends").textContent = state.friends.length;
-  $("m-groups").textContent = state.chats.filter(c => c.is_group).length;
-  $("m-requests").textContent = state.requests.length;
-  const list = $("events-list");
-  if (!events.length) { list.innerHTML = '<div class="empty">Пока тихо. Напиши кому-нибудь!</div>'; return; }
-  list.innerHTML = events.map(ev =>
-    `<div class="event-row"><div>${esc(ev.text)}</div><div class="event-meta">${esc(ev.chat)} · ${fmtTime(ev.created_at)}</div></div>`).join("");
-}
-
-/* ---------- Чаты ---------- */
-
-function bindChats() {
-  $("chat-search").oninput = renderChatList;
-  $("chat-back").onclick = () => { state.activeChat = null; $("chat-window").classList.add("hidden"); renderChatList(); };
-  $("chat-send").onclick = () => sendMessage("chat");
-  $("chat-input").addEventListener("keydown", (e) => {
-    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage("chat"); }
-  });
-}
-
-function renderChatList() {
-  const q = ($("chat-search").value || "").toLowerCase();
-  const list = $("chat-list");
-  const items = state.chats.filter(c => (c.name || "").toLowerCase().includes(q));
-  if (!items.length) { list.innerHTML = '<div class="empty">Чатов нет. Добавь друзей и напиши первым!</div>'; return; }
-  list.innerHTML = items.map(c => `
-    <div class="chat-item ${c.id === state.activeChat ? "active" : ""}" data-id="${c.id}">
-      <div class="avatar small">${(c.name || "?").slice(0, 2).toUpperCase()}</div>
-      <div class="chat-item-main">
-        <div class="chat-item-name">${esc(c.name)} ${c.is_group ? "👥" : (c.peer_online ? '<span class="online-dot"></span>' : "")}</div>
-        <div class="chat-item-preview">${c.last ? (c.last.mine ? "Ты: " : "") + esc(c.last.preview) : "Нет сообщений"}</div>
-      </div>
-      ${c.unread ? `<span class="unread-pill">${c.unread}</span>` : ""}
-    </div>`).join("");
-  list.querySelectorAll(".chat-item").forEach(el =>
-    el.onclick = () => openChat(Number(el.dataset.id)));
-}
-
 async function openChat(id) {
-  state.activeChat = id;
-  state.selected = [];
-  $("chat-window").classList.remove("hidden");
-  await refreshActiveChat();
+  current = { type: "dm", id };
+  show($("chat-empty"), false); show($("chat-window"), true);
+  const c = chats.find(x => x.id === id);
+  $("chat-title").textContent = c ? c.nick : "…";
+  $("chat-subtitle").textContent = "личный канал · fernet";
+  await refreshCurrent("dm");
+}
+async function refreshCurrent(type) {
+  if (!current || current.type !== type) return;
+  const msgs = (await api(`/${type === "dm" ? "chats/" + current.id : "groups/" + current.id}/messages`)).messages;
+  if (type === "dm") renderMessages(msgs); else { renderGroupMessages(msgs); }
+}
+function renderMessages(msgs) {
+  if (!msgs) return;
+  $("chat-messages").innerHTML = msgs.map(m => bubble(m, false)).join("");
+  $("chat-messages").scrollTop = 999999;
+  bindBubbles("chat-messages");
+  updateForwardBar("dm");
+}
+async function sendDm() {
+  const t = $("chat-input").value.trim();
+  if (!t || !current || current.type !== "dm") return;
+  $("chat-input").value = "";
+  await api("/messages", { method: "POST", body: JSON.stringify({ chat_type: "dm", chat_id: current.id, content: t }) });
+  await refreshCurrent("dm"); loadChats();
 }
 
-async function refreshActiveChat() {
-  if (!state.activeChat) return;
-  const chat = state.chats.find(c => c.id === state.activeChat);
-  if (chat) {
-    $("chat-title").textContent = chat.name;
-    $("chat-subtitle").textContent = chat.is_group ? `группа · ${chat.members_cnt} участников` : (chat.peer_online ? "в сети" : "не в сети");
-  }
-  const d = await api(`/chats/${state.activeChat}/messages`);
-  state.chatMessages = d.messages;
-  state.canDeleteOthers = d.can_delete_others;
-  renderMessages($("chat-messages"), state.chatMessages, "chat");
-  api(`/chats/${state.activeChat}/read`, { method: "POST" }).catch(() => {});
-}
-
-async function sendMessage(where) {
-  const input = where === "chat" ? $("chat-input") : $("group-input");
-  const text = input.value.trim();
-  if (!text || !state.activeChat) return;
-  try {
-    await api(`/chats/${state.activeChat}/messages`, { method: "POST", body: { text }});
-    input.value = "";
-    await refreshActiveChat();
-  } catch (e) { toast(e.message); }
-}
-
-/* ---------- Рендер сообщений (общий для чатов и групп) ---------- */
-
-function esc(s) {
-  const d = document.createElement("div");
-  d.textContent = s == null ? "" : String(s);
-  return d.innerHTML;
-}
-
-function fmtTime(ts) {
-  if (!ts) return "";
-  const t = ts.split(" ")[1] || ts;
-  return t.slice(0, 5);
-}
-
-function dateLabel(ts) {
-  const d = (ts || "").split(" ")[0];
-  const today = new Date().toISOString().slice(0, 10).replace(/-/g, "-");
-  const yest = new Date(Date.now() - 864e5).toISOString().slice(0, 10);
-  if (d === new Date().toLocaleDateString("sv-SE")) return "Сегодня";
-  if (d === new Date(Date.now() - 864e5).toLocaleDateString("sv-SE")) return "Вчера";
-  return d.split("-").reverse().join(".");
-}
-
-function renderMessages(container, messages, source) {
-  let lastDate = "";
-  container.innerHTML = messages.map(m => {
-    let html = "";
-    const dl = dateLabel(m.created_at);
-    if (dl !== lastDate) { lastDate = dl; html += `<div class="date-divider"><span>${esc(dl)}</span></div>`; }
-    if (m.type === "system") {
-      html += `<div class="msg-system">${esc(m.text)} · ${fmtTime(m.created_at)}</div>`;
-      return html;
-    }
-    const selected = state.selected.includes(m.id) ? "selected" : "";
-    const side = m.mine ? "mine" : "theirs";
-    const ticks = m.mine ? (m.read ? '<span class="ticks">✓✓</span>' : '<span class="ticks">✓</span>') : "";
-    const fwd = m.forwarded ? `<div class="fwd-label">📤 Переслано из ${esc(m.forwarded.from)}</div>` : "";
-    const edited = m.edited ? '<span class="edited-label">(изменено)</span>' : "";
-    const body = m.deleted ? '<span class="deleted-label">Сообщение удалено</span>' : esc(m.text);
-    const reactions = (m.reactions || []).map(r =>
-      `<button class="reaction-chip ${r.nick === state.me.username ? "mine" : ""}" data-mid="${m.id}" data-emoji="${r.emoji}" title="${esc(r.nick)}">${r.emoji}</button>`).join("");
-    const roleBadge = (source === "group" && !m.mine && m.sender_role === "admin") ? "" : "";
-    html += `
-      <div class="msg-row ${side}">
-        <div class="bubble ${selected}" data-mid="${m.id}">
-          ${fwd}
-          <div class="msg-meta-top">${source === "group" && !m.mine ? `<b>${esc(m.sender)}</b> · ` : ""}${fmtTime(m.created_at)} ${edited} ${ticks}</div>
-          <div class="msg-text">${body}</div>
-          <div class="msg-reactions">${reactions}</div>
-          <div class="msg-toolbar" data-mid="${m.id}">
-            <button class="tb" data-act="react" data-mid="${m.id}" title="Реакция">🙂</button>
-            ${m.mine ? `<button class="tb" data-act="edit" data-mid="${m.id}" title="Изменить">✏️</button>` : ""}
-            <button class="tb" data-act="forward" data-mid="${m.id}" title="Переслать">📤</button>
-            <button class="tb" data-act="del-self" data-mid="${m.id}" title="Удалить у себя">🗑️</button>
-            ${m.mine || state.canDeleteOthers ? `<button class="tb" data-act="del-all" data-mid="${m.id}" title="Удалить у всех">💥</button>` : ""}
-          </div>
-        </div>
-      </div>`;
-    return html;
-  }).join("");
-  container.querySelectorAll(".msg-text").forEach(el => { if (!el.textContent && !el.querySelector(".deleted-label")) el.textContent = ""; });
-  bindMessageActions(container, source);
-  if (container._atBottom !== false) container.scrollTop = container.scrollHeight;
-  container.onscroll = () => {
-    container._atBottom = container.scrollHeight - container.scrollTop - container.clientHeight < 60;
-  };
-}
-
-function bindMessageActions(container, source) {
-  container.querySelectorAll(".bubble").forEach(b => {
-    b.onclick = (e) => {
-      if (e.target.closest(".msg-toolbar") || e.target.closest(".reaction-chip") || e.target.closest(".emoji-picker")) return;
-      const mid = Number(b.dataset.mid);
-      if (e.ctrlKey || e.metaKey || state.selected.length) {
-        if (state.selected.includes(mid)) state.selected = state.selected.filter(x => x !== mid);
-        else if (state.selected.length < 10) state.selected.push(mid);
-        if (!state.selected.length) toast("Выделение сброшено", 1500);
-        else toast(`Выбрано: ${state.selected.length} — жми 📤 чтобы переслать`, 2500);
-        if (source === "chat") refreshActiveChat(); else refreshActiveGroup();
-        return;
-      }
-      container.querySelectorAll(".bubble.selected").forEach(x => x.classList.remove("selected"));
-      b.classList.add("selected");
-    };
-  });
-  container.querySelectorAll(".msg-toolbar .tb").forEach(btn => {
-    btn.onclick = (e) => {
-      e.stopPropagation();
-      const mid = Number(btn.dataset.mid), act = btn.dataset.act;
-      if (act === "react") openEmojiPicker(btn, mid);
-      if (act === "edit") startEdit(container, mid, source);
-      if (act === "del-self") doDelete(mid, "self", source);
-      if (act === "del-all") { if (confirm("Удалить сообщение у всех?")) doDelete(mid, "all", source); }
-      if (act === "forward") {
-        state.selected = [mid];
-        openForwardModal(source);
-      }
-    };
-  });
-  container.querySelectorAll(".reaction-chip").forEach(ch => {
-    ch.onclick = (e) => { e.stopPropagation(); toggleReaction(Number(ch.dataset.mid), ch.dataset.emoji, source); };
-  });
-}
-
-function openEmojiPicker(btn, mid) {
-  const p = $("emoji-picker");
-  const rect = btn.getBoundingClientRect();
-  p.style.top = (rect.top + window.scrollY - 44) + "px";
-  p.style.left = (rect.left + window.scrollX) + "px";
-  p.classList.remove("hidden");
-  p.dataset.mid = mid;
-  p.dataset.source = state.activeGroup && state.view === "groups" && !state.activeChat ? "group" : "chat";
-}
-
-function bindEmojiPicker() {
-  const p = $("emoji-picker");
-  p.querySelectorAll(".emoji").forEach(b => {
-    b.onclick = async () => {
-      const mid = Number(p.dataset.mid);
-      p.classList.add("hidden");
-      await toggleReaction(mid, b.dataset.emoji, p.dataset.source);
-    };
-  });
-  document.addEventListener("click", (e) => {
-    if (!p.classList.contains("hidden") && !e.target.closest(".emoji-picker") && !e.target.closest(".tb")) p.classList.add("hidden");
-  });
-}
-
-async function toggleReaction(mid, emoji, source) {
-  try {
-    await api(`/messages/${mid}/react`, { method: "POST", body: { emoji }});
-    source === "chat" ? refreshActiveChat() : refreshActiveGroup();
-  } catch (e) { toast(e.message); }
-}
-
-function startEdit(container, mid, source) {
-  const msg = (source === "chat" ? state.chatMessages : state.groupMessages).find(m => m.id === mid);
-  if (!msg) return;
-  const bubble = container.querySelector(`.bubble[data-mid="${mid}"]`);
-  const textEl = bubble.querySelector(".msg-text");
-  textEl.innerHTML = `<textarea class="edit-area">${esc(msg.text)}</textarea>`;
-  const ta = textEl.querySelector(".edit-area");
-  ta.focus(); ta.value = msg.text;
-  ta.selectionStart = ta.value.length;
-  ta.addEventListener("keydown", async (e) => {
-    if (e.key === "Enter" && !e.shiftKey) {
-      e.preventDefault();
-      try {
-        await api(`/messages/${mid}`, { method: "PUT", body: { text: ta.value.trim() }});
-        source === "chat" ? refreshActiveChat() : refreshActiveGroup();
-      } catch (err) { toast(err.message); }
-    }
-    if (e.key === "Escape") { source === "chat" ? refreshActiveChat() : refreshActiveGroup(); }
-  });
-}
-
-async function doDelete(mid, scope, source) {
-  try {
-    await api(`/messages/${mid}?scope=${scope}`, { method: "DELETE" });
-    source === "chat" ? refreshActiveChat() : refreshActiveGroup();
-  } catch (e) { toast(e.message); }
-}
-
-/* ---------- Пересылка ---------- */
-
-function bindForwardModal() {
-  $("forward-close").onclick = closeForwardModal;
-}
-
-function openForwardModal(source) {
-  state.forwardSource = source;
-  $("forward-count").textContent = `Выбрано сообщений: ${state.selected.length}`;
-  const items = state.chats;
-  $("forward-list").innerHTML = items.length ? items.map(c => `
-    <div class="chat-item" data-id="${c.id}">
-      <div class="avatar small">${(c.name || "?").slice(0, 2).toUpperCase()}</div>
-      <div class="chat-item-main"><div class="chat-item-name">${c.is_group ? "👥 " : "👤 "}${esc(c.name)}</div></div>
-    </div>`).join("") : '<div class="empty">Нет чатов для пересылки</div>';
-  $("forward-list").querySelectorAll(".chat-item").forEach(el =>
-    el.onclick = () => doForward(Number(el.dataset.id)));
-  $("forward-modal").classList.remove("hidden");
-}
-
-function closeForwardModal() {
-  $("forward-modal").classList.add("hidden");
-  state.selected = [];
-  if (state.forwardSource === "chat") refreshActiveChat(); else refreshActiveGroup();
-}
-
-async function doForward(chatId) {
-  try {
-    await api("/messages/forward", { method: "POST", body: { message_ids: state.selected, chat_id: chatId }});
-    toast("Переслано ✓");
-    closeForwardModal();
-  } catch (e) { $("forward-error").textContent = e.message; }
-}
-
-/* ---------- Друзья ---------- */
-
-function bindFriends() {
-  $("friend-search").oninput = debounce(searchUsers, 300);
-}
-
-function debounce(fn, ms) {
-  let h;
-  return (...a) => { clearTimeout(h); h = setTimeout(() => fn(...a), ms); };
-}
-
-async function loadFriendsData() {
-  const [f, r] = await Promise.all([api("/friends"), api("/friends/requests")]);
-  state.friends = f.friends; state.requests = r.requests;
-}
-
-async function searchUsers() {
-  const q = $("friend-search").value.trim();
-  const box = $("friend-search-results");
-  if (!q) { box.innerHTML = ""; return; }
-  const d = await api(`/users/search?q=${encodeURIComponent(q)}`);
-  box.innerHTML = d.users.length ? d.users.map(usr => `
-    <div class="list-row">
-      <div class="avatar small">${esc(usr.username.slice(0, 2).toUpperCase())}</div>
-      <div class="list-main"><div class="list-name">${esc(usr.username)}</div><div class="list-sub">${esc(usr.status || "")}</div></div>
-      <button class="btn small primary" data-add="${usr.id}" data-nick="${esc(usr.username)}">+ Добавить</button>
-    </div>`).join("") : '<div class="empty">Никого не нашлось</div>';
-  box.querySelectorAll("[data-add]").forEach(b => {
-    b.onclick = async () => {
-      try {
-        await api("/friends/request", { method: "POST", body: { username: b.dataset.nick }});
-        toast(`Заявка отправлена ${b.dataset.nick}`);
-        b.textContent = "✓ Отправлено"; b.disabled = true;
-      } catch (e) { toast(e.message); }
-    };
-  });
-}
-
-function renderFriends() {
-  const rl = $("requests-list");
-  setBadge("req-count", state.requests.length);
-  rl.innerHTML = state.requests.length ? state.requests.map(r => `
-    <div class="list-row">
-      <div class="avatar small">${esc(r.username.slice(0, 2).toUpperCase())}</div>
-      <div class="list-main"><div class="list-name">${esc(r.username)}</div></div>
-      <button class="btn small primary" data-acc="${r.id}">✓ Принять</button>
-      <button class="btn small ghost" data-dec="${r.id}">✕</button>
-    </div>`).join("") : '<div class="empty">Заявок нет</div>';
-  rl.querySelectorAll("[data-acc]").forEach(b => b.onclick = () => respondFriend(Number(b.dataset.acc), true));
-  rl.querySelectorAll("[data-dec]").forEach(b => b.onclick = () => respondFriend(Number(b.dataset.dec), false));
-
-  const fl = $("friends-list");
-  fl.innerHTML = state.friends.length ? state.friends.map(f => `
-    <div class="list-row">
-      <div class="avatar small ${f.online ? "online" : ""}">${esc(f.username.slice(0, 2).toUpperCase())}</div>
-      <div class="list-main"><div class="list-name">${esc(f.username)} ${f.online ? '<span class="online-dot"></span>' : ""}</div><div class="list-sub">${esc(f.status || "")}</div></div>
-      <button class="btn small primary" data-write="${f.id}">Написать</button>
-      <button class="btn small ghost" data-unfriend="${f.id}" title="Удалить из друзей">✕</button>
-    </div>`).join("") : '<div class="empty">Друзей пока нет — найди кого-нибудь поиском!</div>';
-  fl.querySelectorAll("[data-write]").forEach(b => b.onclick = async () => {
-    try {
-      const d = await api(`/dm/${b.dataset.write}`, { method: "POST" });
-      state.activeChat = d.chat_id;
-      showView("chats");
-      openChat(d.chat_id);
-    } catch (e) { toast(e.message); }
-  });
-  fl.querySelectorAll("[data-unfriend]").forEach(b => b.onclick = async () => {
-    if (!confirm("Удалить из друзей?")) return;
-    try { await api(`/friends/${b.dataset.unfriend}`, { method: "DELETE" }); loadFriendsData(); }
-    catch (e) { toast(e.message); }
-  });
-}
-
-async function respondFriend(rid, accept) {
-  try {
-    await api("/friends/respond", { method: "POST", body: { request_id: rid, accept }});
-    await loadFriendsData(); renderFriends(); renderBadges();
-  } catch (e) { toast(e.message); }
-}
-
-/* ---------- Группы ---------- */
-
-function bindGroups() {
-  $("group-create-btn").onclick = async () => {
-    const name = $("group-name").value.trim();
-    if (!name) return toast("Введи название группы");
-    try {
-      const d = await api("/groups", { method: "POST", body: { name }});
-      $("group-name").value = "";
-      await loadGroupList();
-      openGroup(d.chat_id);
-    } catch (e) { toast(e.message); }
-  };
-  $("group-join-btn").onclick = async () => {
-    const code = $("join-code").value.trim();
-    if (!code) return toast("Введи код приглашения");
-    try {
-      const d = await api("/groups/join", { method: "POST", body: { code }});
-      $("join-code").value = "";
-      await loadGroupList();
-      openGroup(d.chat_id);
-    } catch (e) { toast(e.message); }
-  };
-  $("group-back").onclick = () => { state.activeGroup = null; $("group-window").classList.add("hidden"); $("group-list-wrap").classList.remove("hidden"); renderGroupList(); };
-  $("group-send").onclick = () => sendMessage("group");
-  $("group-input").addEventListener("keydown", (e) => {
-    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage("group"); }
-  });
-  $("copy-code-btn").onclick = () => {
-    navigator.clipboard.writeText($("group-code").textContent).then(() => toast("Код скопирован ✓"));
-  };
-  $("group-leave").onclick = async () => {
-    if (!confirm("Покинуть группу? Если ты владелец — права перейдут другому.")) return;
-    try {
-      const d = await api(`/groups/${state.activeGroup}/leave`, { method: "POST" });
-      if (d.new_owner) toast(`Владение передано: ${d.new_owner}`);
-      state.activeGroup = null;
-      $("group-window").classList.add("hidden"); $("group-list-wrap").classList.remove("hidden");
-      loadGroupList();
-    } catch (e) { toast(e.message); }
-  };
-  $("group-delete").onclick = async () => {
-    if (!confirm("Удалить группу навсегда? Все сообщения исчезнут.")) return;
-    try {
-      await api(`/groups/${state.activeGroup}`, { method: "DELETE" });
-      state.activeGroup = null;
-      $("group-window").classList.add("hidden"); $("group-list-wrap").classList.remove("hidden");
-      loadGroupList();
-    } catch (e) { toast(e.message); }
-  };
-  $("group-rename-btn").onclick = async () => {
-    const name = $("group-rename-input").value.trim();
-    if (!name) return;
-    try {
-      await api(`/groups/${state.activeGroup}`, { method: "PUT", body: { name }});
-      $("group-rename-input").value = "";
-      refreshActiveGroup();
-    } catch (e) { toast(e.message); }
-  };
-  $("perm-save").onclick = async () => {
-    const permissions = {
-      add_members: $("perm-add").checked, kick: $("perm-kick").checked,
-      delete_msgs: $("perm-delete").checked, invite_code: $("perm-invite").checked,
-      rename: $("perm-rename").checked };
-    try {
-      await api(`/groups/${state.activeGroup}/permissions`, { method: "PUT", body: { permissions }});
-      toast("Права сохранены ✓");
-      refreshActiveGroup();
-    } catch (e) { toast(e.message); }
-  };
-  $("member-search").oninput = debounce(searchMembers, 300);
-}
-
-async function loadGroupList() {
-  const d = await api("/chats");
-  state.chats = d.chats;
-}
-
-function renderGroupList() {
-  const list = $("group-list");
-  const groups = state.chats.filter(c => c.is_group);
-  if (state.activeGroup) { $("group-list-wrap").classList.add("hidden"); $("group-window").classList.remove("hidden"); }
-  if (!groups.length) { list.innerHTML = '<div class="empty">Групп нет — создай или войди по коду!</div>'; return; }
-  list.innerHTML = groups.map(c => `
-    <div class="chat-item ${c.id === state.activeGroup ? "active" : ""}" data-id="${c.id}">
-      <div class="avatar small">👥</div>
-      <div class="chat-item-main">
-        <div class="chat-item-name">${esc(c.name)}</div>
-        <div class="chat-item-preview">${c.last ? esc(c.last.preview) : "Нет сообщений"}</div>
+/* ---------- пузыри ---------- */
+function bubble(m, isGroup) {
+  const sel = selected.has(m.id);
+  const rx = Object.entries(m.reactions || {}).map(([e, v]) =>
+    `<button class="chip ${v.mine ? "mine" : ""}" data-react="${e}" data-mid="${m.id}">${e} ${v.count}</button>`).join("");
+  const who = isGroup ? `<div class="msg-who">${esc(m.sender_nick || "")}</div>` : "";
+  const body = m.deleted ? `<i class="msg-deleted">сообщение удалено</i>`
+    : `<div class="msg-text">${esc(m.content)}${m.edited ? '<i class="msg-edited">(изменено)</i>' : ""}</div>`;
+  const fwd = m.forwarded_from ? `<div class="msg-fwd">переслано из ${esc(m.forwarded_from)}</div>` : "";
+  const system = m.type === "system";
+  return `
+  <div class="msg-row ${system ? "system" : m.mine ? "mine" : ""} ${sel ? "selected" : ""}" data-mid="${m.id}" data-system="${system}">
+    ${system ? `<div class="sys-line">${esc(m.content)}</div>` : `
+    <div class="msg ${m.mine ? "my" : "their"}">
+      ${who}${fwd}${body}
+      <div class="msg-meta">${timeOf(m.created_at)}${m.deleted ? "" : `
+        <span class="msg-tools">
+          <button class="tool" data-act="react" data-mid="${m.id}">🙂</button>
+          ${m.mine && !m.deleted ? `<button class="tool" data-act="edit" data-mid="${m.id}">✏️</button>` : ""}
+          <button class="tool" data-act="delme" data-mid="${m.id}">🗑️</button>
+          ${m.mine && !m.deleted ? `<button class="tool" data-act="delall" data-mid="${m.id}">💥</button>` : ""}
+          ${!m.deleted && m.type !== "system" ? `<button class="tool" data-act="fwd" data-mid="${m.id}">📤</button>` : ""}
+        </span>`}
       </div>
-      ${c.unread ? `<span class="unread-pill">${c.unread}</span>` : ""}
-    </div>`).join("");
-  list.querySelectorAll(".chat-item").forEach(el =>
-    el.onclick = () => openGroup(Number(el.dataset.id)));
+      <div class="chips">${rx}</div>
+    </div>`}
+  </div>`;
 }
-
-async function openGroup(id) {
-  state.activeGroup = id;
-  state.selected = [];
-  $("group-list-wrap").classList.add("hidden");
-  $("group-window").classList.remove("hidden");
-  await refreshActiveGroup();
-}
-
-async function refreshActiveGroup() {
-  if (!state.activeGroup) return;
-  try {
-    const info = await api(`/groups/${state.activeGroup}`);
-    state.groupInfo = info;
-    $("group-title").textContent = info.name;
-    $("group-subtitle").textContent = `группа · ${info.members.length} участников`;
-    const codeRow = $("group-code-row");
-    if (info.invite_code) { codeRow.classList.remove("hidden"); $("group-code").textContent = info.invite_code; }
-    else codeRow.classList.add("hidden");
-    const st = $("group-settings");
-    if (info.is_owner) {
-      st.classList.remove("hidden");
-      const p = info.admin_permissions || {};
-      $("perm-add").checked = !!p.add_members; $("perm-kick").checked = !!p.kick;
-      $("perm-delete").checked = !!p.delete_msgs; $("perm-invite").checked = !!p.invite_code;
-      $("perm-rename").checked = !!p.rename;
-    } else st.classList.add("hidden");
-    $("group-delete").classList.toggle("hidden", !info.is_owner);
-    $("member-add-row").classList.toggle("hidden", !info.can.add_members);
-    renderGroupMembers();
-    const d = await api(`/chats/${state.activeGroup}/messages`);
-    state.groupMessages = d.messages;
-    state.canDeleteOthers = d.can_delete_others;
-    renderMessages($("group-messages"), state.groupMessages, "group");
-    api(`/chats/${state.activeGroup}/read`, { method: "POST" }).catch(() => {});
-  } catch (e) {
-    toast(e.message);
-    state.activeGroup = null;
-    $("group-window").classList.add("hidden"); $("group-list-wrap").classList.remove("hidden");
-  }
-}
-
-function renderGroupMembers() {
-  const info = state.groupInfo;
-  const box = $("group-members");
-  const roleLabel = (m) => {
-    if (m.role === "owner") return '<span class="role-badge owner">👑 Владелец</span>';
-    if (m.role === "admin") return `<span class="role-badge admin">🛡 ${esc(m.custom_title || info.admin_title || "Админ")}</span>`;
-    return "";
-  };
-  box.innerHTML = info.members.map(m => {
-    let actions = "";
-    if (m.id !== state.me.id) {
-      if (info.is_owner) {
-        actions = m.role === "member"
-          ? `<button class="btn small primary" data-promote="${m.id}" data-nick="${esc(m.username)}">⬆ Админ</button>`
-          : `<button class="btn small ghost" data-demote="${m.id}" title="Разжаловать">⬇</button>`;
-        if (m.role === "admin") actions += `<button class="btn small ghost" data-retitle="${m.id}" title="Переименовать роль">✏️</button>`;
-        if (m.role !== "owner") actions += `<button class="btn small ghost" data-kick="${m.id}" title="Исключить">✕</button>`;
-      } else if (info.my_role === "admin" && m.role === "member" && info.can.kick) {
-        actions = `<button class="btn small ghost" data-kick="${m.id}" title="Исключить">✕</button>`;
-      }
+function bindBubbles(containerId) {
+  const root = $(containerId);
+  root.querySelectorAll(".tool").forEach(b => b.onclick = (e) => {
+    e.stopPropagation();
+    const act = b.dataset.act, mid = +b.dataset.mid;
+    if (act === "react") openEmojiPicker(b, mid);
+    if (act === "edit") startEdit(root, mid);
+    if (act === "delme") doDelete(mid, "me");
+    if (act === "delall") confirmBox("Удалить сообщение у всех участников?", () => doDelete(mid, "all"));
+    if (act === "fwd") { selected = new Set([mid]); openForward(current.type); }
+  });
+  root.querySelectorAll(".chip").forEach(c => c.onclick = (e) => { e.stopPropagation(); toggleReact(+c.dataset.mid, c.dataset.react); });
+  root.querySelectorAll(".msg-row:not(.system)").forEach(r => r.onclick = (e) => {
+    if (e.ctrlKey || e.metaKey || e.detail === 2) {
+      const mid = +r.dataset.mid;
+      if (selected.has(mid)) selected.delete(mid); else selected.add(mid);
+      r.classList.toggle("selected");
+      updateForwardBar(current.type);
     }
-    return `<div class="list-row">
-      <div class="avatar small ${m.online ? "online" : ""}">${esc(m.username.slice(0, 2).toUpperCase())}</div>
-      <div class="list-main"><div class="list-name">${esc(m.username)} ${m.online ? '<span class="online-dot"></span>' : ""}</div>
-      <div class="list-sub">${esc(m.status || "")}</div></div>
-      ${roleLabel(m)} ${actions}
+  });
+}
+async function openEmojiPicker(btn, mid) {
+  const p = $("emoji-picker");
+  p.innerHTML = EMOJIS.map(e => `<button data-e="${e}">${e}</button>`).join("");
+  const r = btn.getBoundingClientRect();
+  p.style.left = Math.min(r.left, window.innerWidth - 260) + "px";
+  p.style.top = (r.bottom + 6) + "px";
+  show(p, true);
+  p.querySelectorAll("button").forEach(b => b.onclick = async () => {
+    show(p, false);
+    await doReact(mid, b.dataset.e);
+  });
+}
+async function doReact(mid, emoji) {
+  try {
+    await api(`/messages/${mid}/react`, { method: "POST", body: JSON.stringify({ emoji }) });
+    await refreshCurrent(current.type);
+  } catch (e) { toast(e.message, "err"); }
+}
+async function toggleReact(mid, emoji) { await doReact(mid, emoji); }
+async function doDelete(mid, mode) {
+  try {
+    await api(`/messages/${mid}/delete`, { method: "POST", body: JSON.stringify({ mode }) });
+    await refreshCurrent(current.type);
+  } catch (e) { toast(e.message, "err"); }
+}
+function startEdit(root, mid) {
+  const row = root.querySelector(`.msg-row[data-mid="${mid}"]`);
+  const text = row.querySelector(".msg-text");
+  if (!text || row.querySelector("textarea")) return;
+  const old = text.textContent.replace("(изменено)", "").trim();
+  const ta = document.createElement("textarea");
+  ta.value = old; ta.className = "edit-area";
+  text.replaceWith(ta); ta.focus();
+  let done = false;
+  const save = async () => {
+    if (done) return; done = true;
+    try {
+      await api(`/messages/${mid}/edit`, { method: "POST", body: JSON.stringify({ content: ta.value.trim() }) });
+      await refreshCurrent(current.type);
+    } catch (e) { toast(e.message, "err"); await refreshCurrent(current.type); }
+  };
+  ta.addEventListener("keydown", e => {
+    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); save(); }
+    if (e.key === "Escape") { done = true; refreshCurrent(current.type); }
+  });
+  ta.addEventListener("blur", () => setTimeout(save, 100));
+}
+function updateForwardBar(type) {
+  const bar = $(type === "dm" ? "forward-bar" : "g-forward-bar");
+  const cnt = $(type === "dm" ? "forward-count" : "g-forward-count");
+  if (!bar) return;
+  show(bar, selected.size > 0);
+  cnt.textContent = `выбрано: ${selected.size}`;
+}
+async function openForward(type) {
+  if (!selected.size) return toast("Сначала выбери сообщения (Ctrl+клик)", "err");
+  const list = $("fwd-target-list");
+  list.innerHTML = [...chats.map(c => `<div class="row-item" data-t="dm" data-id="${c.id}"><div class="avatar small">${esc(c.nick[0].toUpperCase())}</div><div class="row-info"><b>${esc(c.nick)}</b><span>личный чат</span></div></div>`),
+    ...groups.map(g => `<div class="row-item" data-t="group" data-id="${g.id}"><div class="avatar small">◈</div><div class="row-info"><b>${esc(g.name)}</b><span>группа</span></div></div>`)].join("");
+  list.querySelectorAll("[data-t]").forEach(r => r.onclick = async () => {
+    try {
+      await api("/messages/forward", { method: "POST", body: JSON.stringify({ message_ids: [...selected], target_chat_id: +r.dataset.id, target_type: r.dataset.t }) });
+      selected.clear(); closeModal("modal-forward");
+      toast("Переслано ✓", "ok");
+      if (r.dataset.t === "dm") { showView("chats"); openChat(+r.dataset.id); }
+      else { showView("groups"); openGroup(+r.dataset.id); }
+    } catch (e) { toast(e.message, "err"); }
+  });
+  openModal("modal-forward");
+}
+
+/* ---------- ГРУППЫ ---------- */
+async function loadGroups() { const r = await api("/groups"); groups = r.groups; renderGroupsList(); }
+function renderGroupsList() {
+  $("groups-list").innerHTML = groups.length ? groups.map(g => `
+    <div class="row-item ${current && current.type === "group" && current.id === g.id ? "active" : ""}" data-group="${g.id}">
+      <div class="avatar small">◈</div>
+      <div class="row-info"><b>${esc(g.name)}</b><span>${g.last_who ? esc(g.last_who) + ": " : ""}${esc((g.last || "…").slice(0, 40))}</span></div>
+      <div class="row-right">${g.unread ? `<i class="unread">${g.unread}</i>` : ""}<i class="role-tag ${g.role}">${esc(g.title || (g.role === "owner" ? "владелец" : g.role === "admin" ? "админ" : ""))}</i></div>
+    </div>`).join("") : `<div class="empty-state small">[ групп нет. создай свою или войди по коду ]</div>`;
+  document.querySelectorAll("#groups-list [data-group]").forEach(r => r.onclick = () => openGroup(+r.dataset.group));
+}
+async function createGroup() {
+  const name = $("inp-group-name").value.trim();
+  try {
+    const r = await api("/groups", { method: "POST", body: JSON.stringify({ name }) });
+    closeModal("modal-create-group");
+    toast(`Группа создана. Код: ${r.invite_code}`, "ok");
+    await loadGroups(); openGroup(r.group_id);
+  } catch (e) { toast(e.message, "err"); }
+}
+async function joinGroup() {
+  const code = $("inp-join-code").value.trim().toUpperCase();
+  try {
+    const r = await api("/groups/join", { method: "POST", body: JSON.stringify({ code }) });
+    toast(`Вошёл в «${r.name}»`, "ok");
+    $("inp-join-code").value = "";
+    await loadGroups(); openGroup(r.group_id);
+  } catch (e) { toast(e.message, "err"); }
+}
+async function openGroup(id) {
+  current = { type: "group", id };
+  show($("group-empty"), false); show($("group-window"), true);
+  await loadGroupCtx();
+  await refreshCurrent("group");
+}
+async function loadGroupCtx() {
+  const r = await api(`/groups/${current.id}/members`);
+  groupCtx = r;
+  const g = groups.find(x => x.id === current.id);
+  $("group-title").textContent = g ? g.name : "…";
+  const my = r.members.find(m => m.user_id === me.id);
+  $("group-subtitle").textContent = `${r.members.length} участников · ты: ${esc(my ? (my.title || (my.role === "owner" ? "владелец" : my.role === "admin" ? "админ" : "участник")) : "?")}`;
+  renderMembers();
+  const isOwner = r.my_role === "owner";
+  show($("owner-tools"), isOwner);
+  show($("adder-box"), isOwner || (r.my_role === "admin" && r.perms.can_add_members));
+  show($("btn-delete-group"), isOwner);
+  $("btn-invite-copy").style.display = (isOwner || (r.my_role === "admin" && r.perms.can_see_invite)) ? "" : "none";
+  $("btn-rename").style.display = (isOwner || (r.my_role === "admin" && r.perms.can_rename)) ? "" : "none";
+}
+function renderMembers() {
+  const r = groupCtx;
+  $("members-list").innerHTML = r.members.map(m => {
+    const label = m.role === "owner" ? "👑 владелец" : m.role === "admin" ? `🛡 ${esc(m.title || "админ")}` : "участник";
+    const me_ = m.user_id === me.id;
+    const actions = [];
+    if (r.my_role === "owner" && m.role !== "owner") {
+      actions.push(`<button class="btn ghost tiny" data-demote="${m.user_id}">⬇</button><button class="btn ghost tiny" data-title="${m.user_id}">✎</button>`);
+      if (m.role === "member") actions.push(`<button class="btn primary tiny" data-promote="${m.user_id}">⬆ админ</button>`);
+    }
+    if (m.role !== "owner" && !me_ && ((r.my_role === "owner") || (r.my_role === "admin" && r.perms.can_kick && m.role === "member")))
+      actions.push(`<button class="btn danger tiny" data-kick="${m.user_id}">кик</button>`);
+    return `<div class="row-item slim">
+      <div class="avatar tiny">${esc(m.nick[0].toUpperCase())}</div>
+      <div class="row-info"><b>${esc(m.nick)}${me_ ? " (ты)" : ""}</b><span class="role-tag ${m.role}">${label}</span></div>
+      <div class="row-actions">${actions.join("")}</div>
     </div>`;
   }).join("");
-  box.querySelectorAll("[data-promote]").forEach(b => b.onclick = () => promoteMember(Number(b.dataset.promote), b.dataset.nick));
-  box.querySelectorAll("[data-demote]").forEach(b => b.onclick = async () => {
-    try {
-      await api(`/groups/${state.activeGroup}/role`, { method: "POST", body: { user_id: Number(b.dataset.demote), action: "demote" }});
-      refreshActiveGroup();
-    } catch (e) { toast(e.message); }
+  $("members-list").querySelectorAll("[data-kick]").forEach(b => b.onclick = () => {
+    const uid = +b.dataset.kick;
+    confirmBox("Исключить участника?", async () => {
+      try { await api(`/groups/${current.id}/members/${uid}`, { method: "DELETE" }); await loadGroupCtx(); await refreshCurrent("group"); }
+      catch (e) { toast(e.message, "err"); }
+    });
   });
-  box.querySelectorAll("[data-retitle]").forEach(b => b.onclick = async () => {
-    const t = prompt("Новое звание админа (до 20 символов, пусто — стандартное):");
-    if (t === null) return;
-    try {
-      await api(`/groups/${state.activeGroup}/role`, { method: "POST", body: { user_id: Number(b.dataset.retitle), action: "promote", title: t }});
-      refreshActiveGroup();
-    } catch (e) { toast(e.message); }
+  $("members-list").querySelectorAll("[data-promote]").forEach(b => b.onclick = () => {
+    window._promoteTarget = +b.dataset.promote; $("promote-title").value = ""; openModal("modal-promote");
   });
-  box.querySelectorAll("[data-kick]").forEach(b => b.onclick = async () => {
-    if (!confirm("Исключить из группы?")) return;
-    try {
-      await api(`/groups/${state.activeGroup}/members/${b.dataset.kick}`, { method: "DELETE" });
-      refreshActiveGroup();
-    } catch (e) { toast(e.message); }
+  $("members-list").querySelectorAll("[data-demote]").forEach(b => b.onclick = async () => {
+    try { await api(`/groups/${current.id}/demote`, { method: "POST", body: JSON.stringify({ user_id: +b.dataset.demote }) }); await loadGroupCtx(); await refreshCurrent("group"); }
+    catch (e) { toast(e.message, "err"); }
+  });
+  $("members-list").querySelectorAll("[data-title]").forEach(b => b.onclick = () => {
+    const m = groupCtx.members.find(x => x.user_id === +b.dataset.title);
+    window._promoteTarget = +b.dataset.title;
+    $("promote-title").value = (m && m.title) || "";
+    openModal("modal-promote");
   });
 }
-
-async function promoteMember(uid, nick) {
-  const t = prompt(`Звание админа для ${nick} (до 20 символов, пусто — стандартное):`);
-  if (t === null) return;
+async function savePromote() {
+  const title = $("promote-title").value.trim();
+  const m = groupCtx.members.find(x => x.user_id === window._promoteTarget);
   try {
-    await api(`/groups/${state.activeGroup}/role`, { method: "POST", body: { user_id: uid, action: "promote", title: t }});
-    refreshActiveGroup();
-  } catch (e) { toast(e.message); }
+    if (m && m.role === "admin") {
+      await api(`/groups/${current.id}/title`, { method: "POST", body: JSON.stringify({ user_id: window._promoteTarget, title }) });
+    } else {
+      await api(`/groups/${current.id}/promote`, { method: "POST", body: JSON.stringify({ user_id: window._promoteTarget, title }) });
+    }
+    closeModal("modal-promote");
+    await loadGroupCtx(); await refreshCurrent("group");
+  } catch (e) { toast(e.message, "err"); }
 }
-
+async function openPerms() {
+  const r = await api(`/groups/${current.id}/members`);
+  $("perm-add").checked = r.perms.can_add_members;
+  $("perm-kick").checked = r.perms.can_kick;
+  $("perm-del").checked = r.perms.can_delete_others;
+  $("perm-invite").checked = r.perms.can_see_invite;
+  $("perm-rename").checked = r.perms.can_rename;
+  openModal("modal-perms");
+}
+async function savePerms() {
+  try {
+    await api(`/groups/${current.id}/permissions`, { method: "POST", body: JSON.stringify({
+      can_add_members: $("perm-add").checked, can_kick: $("perm-kick").checked,
+      can_delete_others: $("perm-del").checked, can_see_invite: $("perm-invite").checked,
+      can_rename: $("perm-rename").checked }) });
+    closeModal("modal-perms");
+    toast("Права обновлены — действуют мгновенно", "ok");
+    await loadGroupCtx();
+  } catch (e) { toast(e.message, "err"); }
+}
+async function renameGroup() {
+  const name = prompt("Новое название группы:");
+  if (!name) return;
+  try {
+    await api(`/groups/${current.id}/rename`, { method: "POST", body: JSON.stringify({ name }) });
+    await loadGroups(); $("group-title").textContent = name;
+  } catch (e) { toast(e.message, "err"); }
+}
+async function copyInvite() {
+  try {
+    const r = await api(`/groups/${current.id}/invite`);
+    await navigator.clipboard.writeText(r.invite_code).catch(() => prompt("Код приглашения:", r.invite_code));
+    toast("Код скопирован: " + r.invite_code, "ok");
+  } catch (e) { toast(e.message, "err"); }
+}
+async function leaveGroup() {
+  const isOwner = groupCtx && groupCtx.my_role === "owner";
+  confirmBox(isOwner ? "Покинуть группу? Владение перейдёт первому админу." : "Покинуть группу?", async () => {
+    try {
+      const r = await api(`/groups/${current.id}/leave`, { method: "POST" });
+      current = null;
+      show($("group-window"), false); show($("group-empty"), true);
+      await loadGroups();
+      if (r.new_owner) toast("Владение передано", "ok");
+    } catch (e) { toast(e.message, "err"); }
+  });
+}
+async function deleteGroup() {
+  confirmBox("Удалить группу навсегда со всеми сообщениями?", async () => {
+    try {
+      await api(`/groups/${current.id}`, { method: "DELETE" });
+      current = null;
+      show($("group-window"), false); show($("group-empty"), true);
+      await loadGroups();
+    } catch (e) { toast(e.message, "err"); }
+  });
+}
+async function renderGroupMessages(msgs) {
+  if (!msgs) return;
+  $("group-messages").innerHTML = msgs.map(m => bubble(m, true)).join("");
+  $("group-messages").scrollTop = 999999;
+  bindBubbles("group-messages");
+  updateForwardBar("group");
+}
+async function sendGroup() {
+  const t = $("g-input").value.trim();
+  if (!t || !current || current.type !== "group") return;
+  $("g-input").value = "";
+  await api("/messages", { method: "POST", body: JSON.stringify({ chat_type: "group", chat_id: current.id, content: t }) });
+  await refreshCurrent("group"); loadGroups();
+}
 async function searchMembers() {
-  const q = $("member-search").value.trim();
-  const box = $("member-search-results");
-  if (!q) { box.innerHTML = ""; return; }
-  const d = await api(`/users/search?q=${encodeURIComponent(q)}`);
-  const inGroup = new Set((state.groupInfo.members || []).map(m => m.id));
-  const candidates = d.users.filter(usr => !inGroup.has(usr.id));
-  box.innerHTML = candidates.length ? candidates.map(usr => `
-    <div class="list-row">
-      <div class="avatar small">${esc(usr.username.slice(0, 2).toUpperCase())}</div>
-      <div class="list-main"><div class="list-name">${esc(usr.username)}</div><div class="list-sub">${esc(usr.status || "")}</div></div>
-      <button class="btn small primary" data-gadd="${usr.id}" data-nick="${esc(usr.username)}">+ В группу</button>
-    </div>`).join("") : '<div class="empty">Все найденные уже в группе</div>';
-  box.querySelectorAll("[data-gadd]").forEach(b => b.onclick = async () => {
+  const q = $("member-search-inp").value.trim();
+  if (q.length < 1) { $("member-search-results").innerHTML = ""; return; }
+  const r = await api(`/users/search?q=${encodeURIComponent(q)}`);
+  $("member-search-results").innerHTML = r.users.map(u => `
+    <div class="row-item slim"><div class="avatar tiny">${esc(u.nick[0].toUpperCase())}</div>
+    <div class="row-info"><b>${esc(u.nick)}</b></div>
+    <button class="btn primary tiny" data-add="${u.id}">+ в группу</button></div>`).join("") || `<div class="empty-state small">[ не найдено ]</div>`;
+  $("member-search-results").querySelectorAll("[data-add]").forEach(b => b.onclick = async () => {
+    const nick = b.closest(".row-item").querySelector("b").textContent;
     try {
-      await api(`/groups/${state.activeGroup}/members`, { method: "POST", body: { username: b.dataset.nick }});
-      toast(`${b.dataset.nick} добавлен ✓`);
-      $("member-search").value = ""; box.innerHTML = "";
-      refreshActiveGroup();
-    } catch (e) { toast(e.message); }
+      await api(`/groups/${current.id}/members`, { method: "POST", body: JSON.stringify({ nick }) });
+      toast("Добавлен ✓", "ok");
+      await loadGroupCtx(); await refreshCurrent("group");
+    } catch (e) { toast(e.message, "err"); }
   });
 }
 
-/* ---------- Профиль ---------- */
-
-function bindProfile() {
-  $("profile-username-save").onclick = async () => {
-    try {
-      const d = await api("/profile", { method: "PUT", body: { username: $("profile-username").value.trim() }});
-      state.me.username = d.username || state.me.username;
-      $("side-username").textContent = state.me.username;
-      toast("Ник изменён ✓");
-    } catch (e) { toast(e.message); }
-  };
-  $("profile-status-save").onclick = async () => {
-    try {
-      await api("/profile", { method: "PUT", body: { status: $("profile-status").value.trim() }});
-      state.me.status = $("profile-status").value.trim();
-      $("side-status").textContent = state.me.status;
-      toast("Статус сохранён ✓");
-    } catch (e) { toast(e.message); }
-  };
-  $("priv-messages").onchange = async () => {
-    try {
-      await api("/profile", { method: "PUT", body: { privacy_messages_only_friends: $("priv-messages").checked }});
-      toast("Приватность обновлена ✓");
-    } catch (e) { toast(e.message); }
-  };
-  document.querySelectorAll('input[name="group-mode"]').forEach(r => {
-    r.onchange = async () => {
-      if (!r.checked) return;
-      try {
-        await api("/profile", { method: "PUT", body: { group_add_mode: r.value }});
-        toast(r.value === "nobody" ? "Тебя больше не могут добавлять в группы — только сам по коду" : "Добавлять тебя в группы могут только друзья ✓");
-      } catch (e) { toast(e.message); }
-    };
+/* ---------- ЗАЯВКИ ---------- */
+async function loadRequests() {
+  const r = await api("/friends/requests");
+  $("req-in-list").innerHTML = r.incoming.length ? r.incoming.map(x => `
+    <div class="row-item"><div class="avatar small">${esc(x.nick[0].toUpperCase())}</div>
+    <div class="row-info"><b>${esc(x.nick)}</b><span>хочет добавить тебя</span></div>
+    <div class="row-actions"><button class="btn primary tiny" data-acc="${x.rid}">принять</button>
+    <button class="btn danger tiny" data-dec="${x.rid}">отклонить</button></div></div>`).join("")
+    : `<div class="empty-state small">[ входящих нет ]</div>`;
+  $("req-out-list").innerHTML = r.outgoing.length ? r.outgoing.map(x => `
+    <div class="row-item"><div class="avatar small">${esc(x.nick[0].toUpperCase())}</div>
+    <div class="row-info"><b>${esc(x.nick)}</b><span>ожидает ответа</span></div></div>`).join("")
+    : `<div class="empty-state small">[ исходящих нет ]</div>`;
+  $("req-in-list").querySelectorAll("[data-acc]").forEach(b => b.onclick = async () => {
+    try { await api(`/friends/requests/${b.dataset.acc}/accept`, { method: "POST" }); loadRequests(); toast("Друг добавлен ✓", "ok"); }
+    catch (e) { toast(e.message, "err"); }
   });
-  $("password-save").onclick = async () => {
-    const err = $("password-error");
-    err.textContent = "";
-    if ($("new-pass").value !== $("new-pass2").value) { err.textContent = "Новые пароли не совпадают"; return; }
-    try {
-      await api("/profile/password", { method: "POST", body: { old: $("old-pass").value, new: $("new-pass").value }});
-      $("old-pass").value = $("new-pass").value = $("new-pass2").value = "";
-      toast("Пароль изменён ✓");
-    } catch (e) { err.textContent = e.message; }
-  };
-  $("recovery-save").onclick = async () => {
-    const err = $("recovery-error");
-    err.textContent = "";
-    try {
-      await api("/profile/recovery", { method: "POST", body: { code: $("recovery-input").value, password: $("recovery-pass").value }});
-      $("recovery-input").value = $("recovery-pass").value = "";
-      state.me.has_recovery = true;
-      $("recovery-note").textContent = "Код задан ✓ (посмотреть его нельзя — только заменить)";
-      toast("Секретный код сохранён ✓");
-    } catch (e) { err.textContent = e.message; }
-  };
+  $("req-in-list").querySelectorAll("[data-dec]").forEach(b => b.onclick = async () => {
+    try { await api(`/friends/requests/${b.dataset.dec}/decline`, { method: "POST" }); loadRequests(); }
+    catch (e) { toast(e.message, "err"); }
+  });
+  await loadFriends();
 }
+async function loadFriends() {
+  const r = await api("/friends");
+  friends = r.friends;
+}
+async function addFriend() {
+  const nick = $("inp-add-nick").value.trim();
+  if (!nick) return;
+  try {
+    const r = await api("/friends/requests", { method: "POST", body: JSON.stringify({ nick }) });
+    toast(r.accepted ? "Заявка встречная — теперь вы друзья ✓" : "Заявка отправлена ✓", "ok");
+    $("inp-add-nick").value = "";
+    loadRequests();
+  } catch (e) { toast(e.message, "err"); }
+}
+if ($("btn-add-friend")) $("btn-add-friend").onclick = addFriend;
 
+/* ---------- ПРОФИЛЬ ---------- */
 async function loadProfile() {
-  const d = await api("/me");
-  state.me = d;
-  $("profile-username").value = d.username;
-  $("profile-status").value = d.status || "";
-  $("priv-messages").checked = !!d.privacy_messages_only_friends;
-  (d.group_add_mode === "nobody" ? $("mode-nobody") : $("mode-friends")).checked = true;
-  $("recovery-note").textContent = d.has_recovery ? "Код задан ✓ (посмотреть его нельзя — только заменить)" : "Код пока не задан";
+  $("prof-nick").textContent = me.nick;
+  $("prof-created").textContent = me.created_at || "—";
+  $("rec-status").textContent = me.has_recovery ? "код задан ✓ (не показывается)" : "не задан";
+  document.querySelector(`input[name="privacy"][value="${me.group_add_mode || "friends"}"]`).checked = true;
 }
+async function changePass() {
+  const c = $("pass-current").value, n = $("pass-new").value, n2 = $("pass-new2").value;
+  if (n !== n2) return toast("Новые пароли не совпадают", "err");
+  try {
+    await api("/profile/password", { method: "POST", body: JSON.stringify({ current_password: c, new_password: n }) });
+    toast("Пароль изменён ✓", "ok");
+    $("pass-current").value = $("pass-new").value = $("pass-new2").value = "";
+  } catch (e) { toast(e.message, "err"); }
+}
+async function saveRec() {
+  try {
+    await api("/profile/recovery", { method: "POST", body: JSON.stringify({ recovery_code: $("rec-inp").value, current_password: $("rec-pass").value }) });
+    toast("Секретный код сохранён ✓", "ok");
+    me.has_recovery = true;
+    $("rec-status").textContent = "код задан ✓ (не показывается)";
+    $("rec-inp").value = $("rec-pass").value = "";
+  } catch (e) { toast(e.message, "err"); }
+}
+async function savePrivacy() {
+  const v = document.querySelector('input[name="privacy"]:checked').value;
+  try {
+    await api("/profile/privacy", { method: "POST", body: JSON.stringify({ group_add_mode: v }) });
+    me.group_add_mode = v;
+    toast(v === "nobody" ? "Теперь добавить тебя можно только твоё самостоятельное вступление по коду" : "Добавлять тебя могут только друзья", "ok");
+  } catch (e) { toast(e.message, "err"); }
+}
+function buildThemePicker() {
+  const p = $("theme-picker");
+  if (!p || p.children.length) return;
+  p.innerHTML = THEMES.map(t => `<button class="theme-dot" data-theme="${t}" title="${t}"></button>`).join("");
+  p.querySelectorAll(".theme-dot").forEach(b => b.onclick = () => applyTheme(b.dataset.theme));
+  applyTheme(localStorage.getItem("prism_theme") || "neon");
+}
+function buildEmojiPicker() {
+  const p = $("emoji-picker");
+  if (!p) return;
+  p.innerHTML = EMOJIS.map(e => `<button data-e="${e}">${e}</button>`).join("");
+}
+
+/* ---------- БЕЗОПАСНОСТЬ ---------- */
+async function loadSecurity() {
+  const [s, l] = await Promise.all([api("/security/sessions"), api("/security/log")]);
+  $("sessions-list").innerHTML = s.sessions.map(x => `
+    <div class="row-item slim"><div class="avatar tiny">${x.current ? "●" : "○"}</div>
+    <div class="row-info"><b>${esc(x.device || "устройство")}</b><span>${esc(x.created_at)} · активность ${esc(x.last_seen)}</span></div>
+    ${x.current ? '<i class="role-tag admin">текущая</i>' : `<button class="btn danger tiny" data-rev="${x.id}">отозвать</button>`}</div>`).join("");
+  $("sessions-list").querySelectorAll("[data-rev]").forEach(b => b.onclick = async () => {
+    try { await api(`/security/sessions/${b.dataset.rev}/revoke`, { method: "POST" }); loadSecurity(); toast("Сессия отозвана", "ok"); }
+    catch (e) { toast(e.message, "err"); }
+  });
+  $("sec-log-list").innerHTML = l.log.length ? l.log.map(x => `
+    <div class="log-row"><span class="log-time">${esc(x.created_at)}</span><b>${esc(x.event)}</b><span class="log-ip">${esc(x.ip)}</span></div>`).join("")
+    : `<div class="empty-state small">[ журнал пуст ]</div>`;
+}
+async function revokeAll() {
+  confirmBox("Разорвать все сессии, кроме текущей?", async () => {
+    try { await api("/security/revoke-all", { method: "POST" }); loadSecurity(); toast("Все прочие сессии закрыты", "ok"); }
+    catch (e) { toast(e.message, "err"); }
+  });
+}
+
+/* ---------- СТАРТ ---------- */
+(async function init() {
+  bindAuth();
+  if ($("sb-user-nick")) {
+    if (!token) { location.href = "index.html"; return; }
+    try {
+      me = (await api("/me")).user;
+      bindMain();
+      await enterMain();
+    } catch (e) {
+      localStorage.removeItem("prism_token");
+      location.href = "index.html";
+    }
+  }
+})();

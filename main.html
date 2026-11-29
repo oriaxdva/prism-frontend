@@ -3,216 +3,257 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Prism</title>
+<title>PRISM :: ПАНЕЛЬ</title>
 <link rel="stylesheet" href="style.css">
 </head>
-<body class="panel-body" data-theme="midnight">
-<div class="bg-grid"></div>
-
-<div class="sidebar glass">
-  <div class="side-profile">
-    <div id="side-avatar" class="avatar">?</div>
-    <div class="side-id">
-      <div id="side-username" class="side-username">—</div>
-      <div id="side-status" class="side-status"></div>
-    </div>
-  </div>
-
-  <nav class="side-nav">
-    <button class="nav-btn" data-view="dashboard">🏠 Обзор</button>
-    <button class="nav-btn" data-view="chats">💬 Чаты <span id="badge-chats" class="badge hidden"></span></button>
-    <button class="nav-btn" data-view="friends">👥 Друзья <span id="badge-friends" class="badge hidden"></span></button>
-    <button class="nav-btn" data-view="groups">👪 Группы <span id="badge-groups" class="badge hidden"></span></button>
-    <button class="nav-btn" data-view="profile">⚙️ Профиль</button>
-  </nav>
-
-  <div class="theme-panel">
-    <div class="theme-panel-title">Настройки вида</div>
-    <div class="theme-dots">
-      <button class="theme-dot" data-theme="midnight" title="Полночь"></button>
-      <button class="theme-dot" data-theme="ocean" title="Океан"></button>
-      <button class="theme-dot" data-theme="forest" title="Лес"></button>
-      <button class="theme-dot" data-theme="sunset" title="Закат"></button>
-      <button class="theme-dot" data-theme="grape" title="Виноград"></button>
-      <button class="theme-dot" data-theme="mono" title="Монохром"></button>
-    </div>
-  </div>
-
-  <div class="side-bottom">
-    <button id="help-btn" class="nav-btn subtle">❓ Помощь</button>
-    <button id="logout-btn" class="nav-btn danger">🚪 Выйти</button>
-  </div>
-</div>
-
-<main class="content">
-
-  <section id="view-dashboard" class="view active">
-    <h1>Что сейчас в работе</h1>
-    <div class="metrics">
-      <div class="metric glass"><div class="metric-num" id="m-unread">0</div><div class="metric-label">непрочитанных</div></div>
-      <div class="metric glass"><div class="metric-num" id="m-friends">0</div><div class="metric-label">друзей</div></div>
-      <div class="metric glass"><div class="metric-num" id="m-groups">0</div><div class="metric-label">групп</div></div>
-      <div class="metric glass"><div class="metric-num" id="m-requests">0</div><div class="metric-label">заявок</div></div>
-    </div>
-    <div class="glass card">
-      <h2>Последние события</h2>
-      <div id="events-list" class="events-list"></div>
-    </div>
-  </section>
-
-  <section id="view-chats" class="view">
-    <div class="two-pane">
-      <div class="pane-left">
-        <input id="chat-search" class="search" placeholder="Поиск по чатам…">
-        <div id="chat-list" class="list"></div>
+<body class="app-page" data-theme="neon">
+<div class="cyber-bg"></div>
+<div class="scanlines"></div>
+<div class="app-shell">
+  <aside class="sidebar glass">
+    <div class="brand mini"><span class="brand-mark">◆</span><span class="brand-name">PRISM</span></div>
+    <div class="sb-user">
+      <div class="avatar" id="sb-avatar">?</div>
+      <div class="sb-user-info">
+        <div class="sb-nick" id="sb-user-nick">…</div>
+        <div class="sb-status" id="sb-status">online</div>
       </div>
-      <div id="chat-window" class="pane-right hidden">
-        <div class="chat-head">
-          <button id="chat-back" class="btn ghost small">←</button>
-          <div><div id="chat-title" class="chat-title">—</div><div id="chat-subtitle" class="chat-subtitle"></div></div>
+    </div>
+    <nav class="sb-nav">
+      <button class="nav-btn active" data-view="home"><span class="ico">▣</span>ГЛАВНАЯ</button>
+      <button class="nav-btn" data-view="chats"><span class="ico">▤</span>ЧАТЫ<span class="badge hidden" id="badge-chats"></span></button>
+      <button class="nav-btn" data-view="groups"><span class="ico">◈</span>ГРУППЫ<span class="badge hidden" id="badge-groups"></span></button>
+      <button class="nav-btn" data-view="requests"><span class="ico">✉</span>ЗАЯВКИ<span class="badge hidden" id="badge-requests"></span></button>
+      <button class="nav-btn" data-view="profile"><span class="ico">◉</span>ПРОФИЛЬ</button>
+      <button class="nav-btn" data-view="security"><span class="ico">⛨</span>БЕЗОПАСНОСТЬ</button>
+    </nav>
+    <div class="sb-bottom">
+      <button class="btn ghost small full" id="btn-theme-cycle">ТЕМА: NEON</button>
+      <button class="btn danger small full" id="btn-logout">ОТКЛЮЧИТЬСЯ</button>
+    </div>
+  </aside>
+
+  <main class="main">
+    <!-- ГЛАВНАЯ -->
+    <section id="view-home" class="panel">
+      <h2 class="panel-title" id="home-greet">ЗАГРУЗКА…</h2>
+      <div class="stats-row" id="home-stats"></div>
+      <div class="quick-row">
+        <button class="btn primary" id="btn-home-chats">открыть чаты</button>
+        <button class="btn ghost" id="btn-home-groups">мои группы</button>
+      </div>
+      <h3 class="panel-sub">ПОСЛЕДНЯЯ АКТИВНОСТЬ</h3>
+      <div class="scroll-list" id="home-recent"></div>
+    </section>
+
+    <!-- ЧАТЫ -->
+    <section id="view-chats" class="panel hidden">
+      <div class="split">
+        <div class="list-col">
+          <div class="col-head glass">ЧАТЫ</div>
+          <div class="scroll-list" id="chats-list"></div>
         </div>
-        <div id="chat-messages" class="chat-messages"></div>
-        <div class="chat-input-row">
-          <textarea id="chat-input" rows="1" placeholder="Написать сообщение… (Enter — отправить)"></textarea>
-          <button id="chat-send" class="btn primary">➤</button>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <section id="view-friends" class="view">
-    <div class="glass card">
-      <h2>Найти людей</h2>
-      <input id="friend-search" class="search" placeholder="Введи ник…">
-      <div id="friend-search-results" class="list"></div>
-    </div>
-    <div class="glass card">
-      <h2>Заявки <span id="req-count" class="badge hidden"></span></h2>
-      <div id="requests-list" class="list"></div>
-    </div>
-    <div class="glass card">
-      <h2>Друзья</h2>
-      <div id="friends-list" class="list"></div>
-    </div>
-  </section>
-
-  <section id="view-groups" class="view">
-    <div id="group-list-wrap">
-      <div class="glass card">
-        <h2>Создать группу</h2>
-        <div class="row"><input id="group-name" maxlength="40" placeholder="Название группы…"><button id="group-create-btn" class="btn primary">Создать</button></div>
-      </div>
-      <div class="glass card">
-        <h2>Войти по коду приглашения</h2>
-        <div class="row"><input id="join-code" maxlength="8" placeholder="Например, A7K2M9XQ" style="text-transform:uppercase"><button id="group-join-btn" class="btn primary">Войти по коду</button></div>
-      </div>
-      <div class="glass card"><h2>Мои группы</h2><div id="group-list" class="list"></div></div>
-    </div>
-
-    <div id="group-window" class="hidden">
-      <div class="two-pane">
-        <div class="pane-left">
-          <div class="chat-head">
-            <button id="group-back" class="btn ghost small">←</button>
-            <div><div id="group-title" class="chat-title">—</div><div id="group-subtitle" class="chat-subtitle"></div></div>
-          </div>
-          <div id="group-code-row" class="code-row hidden">
-            <span class="code-label">Код приглашения:</span>
-            <code id="group-code" class="invite-code"></code>
-            <button id="copy-code-btn" class="btn ghost small">📋</button>
-          </div>
-          <div class="pane-section">
-            <div class="section-title">Участники</div>
-            <div id="member-add-row" class="row hidden">
-              <input id="member-search" class="search" placeholder="Ник для добавления…">
+        <div class="chat-col">
+          <div id="chat-empty" class="empty-state">[ выбери чат слева ]</div>
+          <div id="chat-window" class="chat-window hidden">
+            <header class="chat-head glass">
+              <button class="btn ghost small" id="chat-back">‹</button>
+              <div class="chat-head-info">
+                <div class="chat-title" id="chat-title"></div>
+                <div class="chat-sub" id="chat-subtitle"></div>
+              </div>
+            </header>
+            <div class="messages" id="chat-messages"></div>
+            <div class="forward-bar hidden" id="forward-bar">
+              <span class="fwd-count" id="forward-count"></span>
+              <button class="btn primary small" id="btn-forward-open">📤 ПЕРЕСЛАТЬ</button>
+              <button class="btn ghost small" id="btn-forward-clear">СБРОС</button>
             </div>
-            <div id="member-search-results" class="list small"></div>
-            <div id="group-members" class="list small"></div>
-            <div class="row gap">
-              <button id="group-leave" class="btn ghost">Покинуть группу</button>
-              <button id="group-delete" class="btn danger hidden">Удалить группу</button>
+            <footer class="chat-input-row">
+              <textarea id="chat-input" rows="1" placeholder="передать данные… (Enter — отправить)"></textarea>
+              <button class="btn primary" id="btn-send">⏎</button>
+            </footer>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ГРУППЫ -->
+    <section id="view-groups" class="panel hidden">
+      <div class="split">
+        <div class="list-col">
+          <div class="col-head glass">ГРУППЫ <button class="btn primary tiny" id="btn-create-group">+ создать</button></div>
+          <div class="join-row glass">
+            <input id="inp-join-code" placeholder="код приглашения" maxlength="8">
+            <button class="btn ghost small" id="btn-join-group">войти</button>
+          </div>
+          <div class="scroll-list" id="groups-list"></div>
+        </div>
+        <div class="chat-col wide">
+          <div id="group-empty" class="empty-state">[ выбери группу или создай новую ]</div>
+          <div id="group-window" class="chat-window hidden">
+            <header class="chat-head glass">
+              <button class="btn ghost small" id="group-back">‹</button>
+              <div class="chat-head-info">
+                <div class="chat-title" id="group-title"></div>
+                <div class="chat-sub" id="group-subtitle"></div>
+              </div>
+              <div class="head-tools">
+                <button class="btn ghost tiny" id="btn-invite-copy">код</button>
+                <button class="btn ghost tiny" id="btn-rename">✎</button>
+                <button class="btn ghost tiny" id="btn-toggle-members">👥</button>
+              </div>
+            </header>
+            <div class="group-body">
+              <div class="chat-col-inner">
+                <div class="messages" id="group-messages"></div>
+                <div class="forward-bar hidden" id="g-forward-bar">
+                  <span class="fwd-count" id="g-forward-count"></span>
+                  <button class="btn primary small" id="btn-g-forward-open">📤 ПЕРЕСЛАТЬ</button>
+                  <button class="btn ghost small" id="btn-g-forward-clear">СБРОС</button>
+                </div>
+                <footer class="chat-input-row">
+                  <textarea id="g-input" rows="1" placeholder="сообщение в группу…"></textarea>
+                  <button class="btn primary" id="btn-g-send">⏎</button>
+                </footer>
+              </div>
+              <aside class="members-panel glass hidden" id="members-panel">
+                <div class="col-head">УЧАСТНИКИ</div>
+                <div class="scroll-list" id="members-list"></div>
+                <div id="owner-tools">
+                  <button class="btn ghost small full" id="btn-show-perms">⚙ права админов</button>
+                </div>
+                <div id="adder-box" class="hidden">
+                  <input id="member-search-inp" placeholder="найти по нику…">
+                  <div class="scroll-list slim" id="member-search-results"></div>
+                </div>
+                <button class="btn danger small full" id="btn-leave-group">покинуть группу</button>
+                <button class="btn danger small full hidden" id="btn-delete-group">удалить группу</button>
+              </aside>
             </div>
           </div>
-          <div id="group-settings" class="glass card hidden">
-            <h2>Настройки группы (владелец)</h2>
-            <div class="row"><input id="group-rename-input" maxlength="40" placeholder="Новое название…"><button id="group-rename-btn" class="btn primary">Переименовать</button></div>
-            <div class="section-title">Права админов</div>
-            <label class="check-row"><input type="checkbox" id="perm-add"><span>Добавлять участников</span></label>
-            <label class="check-row"><input type="checkbox" id="perm-kick"><span>Кикать рядовых участников</span></label>
-            <label class="check-row"><input type="checkbox" id="perm-delete"><span>Удалять чужие сообщения</span></label>
-            <label class="check-row"><input type="checkbox" id="perm-invite"><span>Смотреть и копировать код приглашения</span></label>
-            <label class="check-row"><input type="checkbox" id="perm-rename"><span>Переименовывать группу</span></label>
-            <button id="perm-save" class="btn primary">Сохранить права</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ЗАЯВКИ -->
+    <section id="view-requests" class="panel hidden">
+      <h2 class="panel-title">ЗАЯВКИ В ДРУЗЬЯ</h2>
+      <div class="split-two">
+        <div>
+          <h3 class="panel-sub">ВХОДЯЩИЕ</h3>
+          <div class="scroll-list" id="req-in-list"></div>
+        </div>
+        <div>
+          <h3 class="panel-sub">ИСХОДЯЩИЕ</h3>
+          <div class="scroll-list" id="req-out-list"></div>
+        </div>
+      </div>
+      <div class="quick-row">
+        <input id="inp-add-nick" placeholder="ник пользователя…">
+        <button class="btn primary" id="btn-add-friend">+ заявка</button>
+      </div>
+    </section>
+
+    <!-- ПРОФИЛЬ -->
+    <section id="view-profile" class="panel hidden">
+      <h2 class="panel-title">ПРОФИЛЬ</h2>
+      <div class="profile-grid">
+        <div class="glass card">
+          <h3 class="panel-sub">АККАУНТ</h3>
+          <div class="prof-row"><span>ник</span><b id="prof-nick"></b></div>
+          <div class="prof-row"><span>создан</span><b id="prof-created"></b></div>
+        </div>
+        <div class="glass card">
+          <h3 class="panel-sub">СМЕНА ПАРОЛЯ</h3>
+          <label class="field"><span>текущий пароль</span><input id="pass-current" type="password"></label>
+          <label class="field"><span>новый пароль</span><input id="pass-new" type="password"></label>
+          <label class="field"><span>ещё раз</span><input id="pass-new2" type="password"></label>
+          <button class="btn primary" id="btn-change-pass">сохранить</button>
+        </div>
+        <div class="glass card">
+          <h3 class="panel-sub">СЕКРЕТНЫЙ КОД ВОССТАНОВЛЕНИЯ</h3>
+          <div class="prof-row"><span>статус</span><b id="rec-status">…</b></div>
+          <label class="field"><span>новый код (мин. 10 символов)</span><input id="rec-inp" type="text"></label>
+          <label class="field"><span>текущий пароль</span><input id="rec-pass" type="password"></label>
+          <button class="btn primary" id="btn-save-rec">сохранить код</button>
+        </div>
+        <div class="glass card">
+          <h3 class="panel-sub">ПРИВАТНОСТЬ</h3>
+          <div class="radio-card">
+            <label><input type="radio" name="privacy" value="nobody"><div><b>Никто</b><span>добавить в группу нельзя. Вступай сам по коду</span></div></label>
+            <label><input type="radio" name="privacy" value="friends"><div><b>Только знакомые</b><span>добавляют только мои друзья</span></div></label>
           </div>
         </div>
-        <div class="pane-right">
-          <div id="group-messages" class="chat-messages"></div>
-          <div class="chat-input-row">
-            <textarea id="group-input" rows="1" placeholder="Написать в группу… (Enter — отправить)"></textarea>
-            <button id="group-send" class="btn primary">➤</button>
-          </div>
+        <div class="glass card">
+          <h3 class="panel-sub">ТЕМА</h3>
+          <div class="theme-picker" id="theme-picker"></div>
         </div>
       </div>
-    </div>
-  </section>
+    </section>
 
-  <section id="view-profile" class="view">
-    <div class="glass card">
-      <h2>Основное</h2>
-      <div class="row"><label class="inline-label">Ник</label><input id="profile-username" maxlength="24"><button id="profile-username-save" class="btn primary">Сменить ник</button></div>
-      <div class="row"><label class="inline-label">Статус</label><input id="profile-status" maxlength="100" placeholder="Чем занят?"><button id="profile-status-save" class="btn primary">Сохранить</button></div>
-    </div>
-    <div class="glass card">
-      <h2>Приватность</h2>
-      <div class="toggle-row">
-        <div><div class="toggle-title">Принимать сообщения только от друзей</div><div class="toggle-sub">Посторонние не смогут написать тебе первыми</div></div>
-        <label class="switch"><input type="checkbox" id="priv-messages"><span class="slider"></span></label>
-      </div>
-      <div class="toggle-row column">
-        <div><div class="toggle-title">Кто может добавлять меня в группы</div><div class="toggle-sub">«Никто» — ты вступаешь сам по коду приглашения</div></div>
-        <div class="mode-radios">
-          <label class="radio-card"><input type="radio" name="group-mode" id="mode-nobody" value="nobody"><span>Никто — только самостоятельное вступление по коду</span></label>
-          <label class="radio-card"><input type="radio" name="group-mode" id="mode-friends" value="friends"><span>Только знакомые (друзья)</span></label>
+    <!-- БЕЗОПАСНОСТЬ -->
+    <section id="view-security" class="panel hidden">
+      <h2 class="panel-title">БЕЗОПАСНОСТЬ</h2>
+      <div class="profile-grid">
+        <div class="glass card wide">
+          <h3 class="panel-sub">АКТИВНЫЕ СЕССИИ <button class="btn ghost tiny" id="btn-refresh-sec">↻</button></h3>
+          <div class="scroll-list slim" id="sessions-list"></div>
+          <button class="btn danger small" id="btn-revoke-all">выйти со всех устройств</button>
+        </div>
+        <div class="glass card wide">
+          <h3 class="panel-sub">ЖУРНАЛ СОБЫТИЙ</h3>
+          <div class="scroll-list slim" id="sec-log-list"></div>
         </div>
       </div>
-    </div>
-    <div class="glass card">
-      <h2>Смена пароля</h2>
-      <div class="field"><label>Старый пароль</label><input id="old-pass" type="password"></div>
-      <div class="field"><label>Новый пароль (мин. 6)</label><input id="new-pass" type="password"></div>
-      <div class="field"><label>Повтори новый</label><input id="new-pass2" type="password"></div>
-      <div class="field-error" id="password-error"></div>
-      <button id="password-save" class="btn primary">Сменить пароль</button>
-    </div>
-    <div class="glass card">
-      <h2>Секретный код восстановления</h2>
-      <div class="toggle-sub" id="recovery-note">Код пока не задан</div>
-      <div class="field"><label>Секретный код (мин. 10 символов)</label><input id="recovery-input" type="password"></div>
-      <div class="field"><label>Подтверди своим паролем</label><input id="recovery-pass" type="password"></div>
-      <div class="field-error" id="recovery-error"></div>
-      <button id="recovery-save" class="btn primary">Сохранить код</button>
-    </div>
-  </section>
+    </section>
+  </main>
+</div>
 
-</main>
-
-<div id="forward-modal" class="modal hidden">
-  <div class="glass modal-card">
-    <h2>Переслать сообщения</h2>
-    <div id="forward-count" class="toggle-sub"></div>
-    <div id="forward-list" class="list"></div>
-    <div class="field-error" id="forward-error"></div>
-    <button id="forward-close" class="btn ghost">Отмена</button>
+<!-- МОДАЛКИ -->
+<div class="modal hidden" id="modal-create-group">
+  <div class="modal-card glass">
+    <h3>СОЗДАТЬ ГРУППУ</h3>
+    <label class="field"><span>название</span><input id="inp-group-name" maxlength="40"></label>
+    <div class="modal-actions"><button class="btn ghost" data-close>отмена</button><button class="btn primary" id="btn-create-group-ok">создать</button></div>
   </div>
 </div>
-
-<div id="emoji-picker" class="emoji-picker hidden">
-  <button class="emoji" data-emoji="👍">👍</button><button class="emoji" data-emoji="❤️">❤️</button>
-  <button class="emoji" data-emoji="🔥">🔥</button><button class="emoji" data-emoji="😂">😂</button>
-  <button class="emoji" data-emoji="😮">😮</button><button class="emoji" data-emoji="😢">😢</button>
+<div class="modal hidden" id="modal-forward">
+  <div class="modal-card glass">
+    <h3>КУДА ПЕРЕСЛАТЬ</h3>
+    <div class="scroll-list slim" id="fwd-target-list"></div>
+    <div class="modal-actions"><button class="btn ghost" data-close>отмена</button></div>
+  </div>
 </div>
-
-<div id="toast" class="toast hidden"></div>
+<div class="modal hidden" id="modal-perms">
+  <div class="modal-card glass">
+    <h3>ПРАВА АДМИНОВ</h3>
+    <div class="perm-rows">
+      <label><input type="checkbox" id="perm-add"> добавлять участников</label>
+      <label><input type="checkbox" id="perm-kick"> кикать рядовых</label>
+      <label><input type="checkbox" id="perm-del"> удалять чужие сообщения</label>
+      <label><input type="checkbox" id="perm-invite"> видеть код приглашения</label>
+      <label><input type="checkbox" id="perm-rename"> переименовывать группу</label>
+    </div>
+    <div class="modal-actions"><button class="btn ghost" data-close>отмена</button><button class="btn primary" id="btn-perms-ok">сохранить</button></div>
+  </div>
+</div>
+<div class="modal hidden" id="modal-promote">
+  <div class="modal-card glass">
+    <h3>ЗВАНИЕ АДМИНА</h3>
+    <label class="field"><span>звание (до 20 символов, пусто = «админ»)</span><input id="promote-title" maxlength="20"></label>
+    <div class="modal-actions"><button class="btn ghost" data-close>отмена</button><button class="btn primary" id="btn-promote-ok">назначить</button></div>
+  </div>
+</div>
+<div class="modal hidden" id="modal-confirm">
+  <div class="modal-card glass">
+    <h3>ПОДТВЕРЖДЕНИЕ</h3>
+    <p id="confirm-text"></p>
+    <div class="modal-actions"><button class="btn ghost" data-close>отмена</button><button class="btn danger" id="btn-confirm-ok">да</button></div>
+  </div>
+</div>
+<div class="emoji-picker hidden" id="emoji-picker"></div>
+<div class="toast-wrap" id="toast-wrap"></div>
 <script src="app.js"></script>
 </body>
 </html>
