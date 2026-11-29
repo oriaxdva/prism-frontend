@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <title>Prism — Профиль</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body class="dashboard-mode profile-mode">
+  <aside class="sidebar">
+    <div class="logo">PRISM</div>
+    <div class="theme-dots" id="theme-dots"></div>
+    <nav class="menu">
+      <a href="main.html" class="menu-item">Что сейчас в работе</a>
+      <a href="main.html" class="menu-item" data-view="chats">Чаты</a>
+      <a href="main.html" class="menu-item" data-view="friends">Друзья</a>
+      <a href="profile.html" class="menu-item active">Профиль</a>
+      <div class="menu-spacer"></div>
+      <a href="#" class="menu-item danger" id="logout-btn">Выйти</a>
+    </nav>
+    <footer class="sidebar-footer">
+      <small>Техподдержка</small>
+      <button class="btn-tiny" onclick="alert('Скоро: связь с техподдержкой Prism')">Помощь</button>
+    </footer>
+  </aside>
+
+  <main class="work-area">
+    <header class="work-header">
+      <h1>Профиль</h1>
+      <span class="status-badge status-online" id="user-badge">Онлайн</span>
+    </header>
+
+    <section class="profile-card">
+      <h2>Ник: <span id="profile-nick" class="accent">...</span></h2>
+
+      <h3>Тема оформления</h3>
+      <div id="theme-options" class="theme-grid"></div>
+
+      <h3>Приватность</h3>
+      <div class="privacy-list">
+        <label><input type="checkbox" id="hide_online_status" /> Скрывать статус «онлайн»</label>
+        <label><input type="checkbox" id="hide_read_receipts" /> Скрывать отметки «прочитано»</label>
+        <label><input type="checkbox" id="only_friends_can_dm" /> Принимать сообщения только от друзей</label>
+      </div>
+
+      <h3>Статусная строка</h3>
+      <input id="status_text" type="text" maxlength="80" placeholder="Например: в труде..." />
+
+      <button id="save-profile" class="btn-primary">Сохранить</button>
+      <p id="profile-msg" class="save-msg"></p>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

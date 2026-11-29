@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <title>Prism — Панель управления</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body class="dashboard-mode">
+  <aside class="sidebar">
+    <div class="logo">PRISM</div>
+    <div class="theme-dots" id="theme-dots"></div>
+    <nav class="menu">
+      <a href="#" class="menu-item active" data-view="work">Что сейчас в работе</a>
+      <a href="#" class="menu-item" data-view="chats">Чаты</a>
+      <a href="#" class="menu-item" data-view="friends">Друзья</a>
+      <a href="profile.html" class="menu-item">Профиль</a>
+      <div class="menu-spacer"></div>
+      <a href="#" class="menu-item danger" id="logout-btn">Выйти</a>
+    </nav>
+    <footer class="sidebar-footer">
+      <small>Техподдержка</small>
+      <button class="btn-tiny" onclick="alert('Скоро: связь с техподдержкой Prism')">Помощь</button>
+    </footer>
+  </aside>
+
+  <main class="work-area">
+    <header class="work-header">
+      <h1 id="view-title">Что сейчас в работе</h1>
+      <span class="status-badge status-online" id="user-badge">Онлайн</span>
+    </header>
+
+    <!-- ВИД: работа -->
+    <section id="view-work" class="view active">
+      <section class="metrics-grid">
+        <div class="metric-card">
+          <h3>Моих сообщений</h3>
+          <span id="metric-messages" class="metric-value">--</span>
+        </div>
+        <div class="metric-card">
+          <h3>Непрочитанных</h3>
+          <span id="metric-unread" class="metric-value">--</span>
+        </div>
+        <div class="metric-card">
+          <h3>Друзей</h3>
+          <span id="metric-friends" class="metric-value">--</span>
+        </div>
+      </section>
+
+      <section class="task-board">
+        <h2>Текущие задачи</h2>
+        <ul class="task-list">
+          <li class="task-item"><span class="task-status done">✓</span><span>Авторизация и сессии</span></li>
+          <li class="task-item"><span class="task-status done">✓</span><span>Чаты и переписка</span></li>
+          <li class="task-item"><span class="task-status done">✓</span><span>Друзья и заявки</span></li>
+          <li class="task-item"><span class="task-status">…</span><span>Дальше — по плану оператора</span></li>
+        </ul>
+      </section>
+
+      <section class="notes-panel">
+        <h3>Заметки</h3>
+        <p class="note-text">Свой контент для центра панели вставляй сюда.</p>
+      </section>
+    </section>
+
+    <!-- ВИД: чаты -->
+    <section id="view-chats" class="view">
+      <div class="chat-layout">
+        <div class="chat-list-panel">
+          <h2>Чаты</h2>
+          <ul id="chat-list" class="chat-list"></ul>
+        </div>
+        <div class="chat-window">
+          <div id="chat-header" class="chat-header">Выберите чат слева</div>
+          <div id="chat-messages" class="chat-messages"></div>
+          <form id="chat-form" class="chat-form">
+            <input id="chat-input" type="text" placeholder="Сообщение..." autocomplete="off" maxlength="2000" />
+            <button type="submit" class="btn-primary">➤</button>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- ВИД: друзья -->
+    <section id="view-friends" class="view">
+      <div class="friends-layout">
+        <div class="friends-col">
+          <h2>Найти людей</h2>
+          <input id="search-input" type="text" placeholder="Поиск по нику..." autocomplete="off" />
+          <ul id="search-results" class="user-list"></ul>
+        </div>
+        <div class="friends-col">
+          <h2>Заявки <span id="requests-count" class="pill">0</span></h2>
+          <ul id="requests-list" class="user-list"></ul>
+          <h2>Мои друзья</h2>
+          <ul id="friends-list" class="user-list"></ul>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

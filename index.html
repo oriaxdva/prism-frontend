@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <title>Prism — вход</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body class="auth-mode">
+  <div class="auth-wrap">
+    <div class="logo big">PRISM</div>
+    <div class="auth-card">
+      <div class="auth-tabs">
+        <button class="tab active" data-tab="login" type="button">Вход</button>
+        <button class="tab" data-tab="register" type="button">Регистрация</button>
+      </div>
+      <form id="auth-form">
+        <input id="nick" type="text" placeholder="Ник" maxlength="20" required />
+        <input id="password" type="password" placeholder="Пароль" required />
+        <button class="btn-primary" type="submit">Войти</button>
+      </form>
+      <p id="auth-error" class="auth-error"></p>
+    </div>
+    <div class="theme-dots" id="theme-dots"></div>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>
