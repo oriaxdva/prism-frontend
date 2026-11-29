@@ -2,28 +2,49 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Prism — вход</title>
   <link rel="stylesheet" href="style.css" />
 </head>
-<body class="auth-mode">
-  <div class="auth-card">
+<body class="auth-page">
+  <div class="bg-grid"></div>
+  <div class="auth-card glass">
     <div class="logo big">PRISM</div>
-    <div class="auth-tabs">
-      <button id="tab-login" class="tab active">Вход</button>
-      <button id="tab-register" class="tab">Регистрация</button>
-    </div>
-    <form id="auth-form">
-      <div class="field">
-        <label for="a-nick">Ник</label>
-        <input id="a-nick" autocomplete="username" maxlength="30" />
-      </div>
-      <div class="field">
-        <label for="a-pass">Пароль</label>
-        <input id="a-pass" type="password" autocomplete="current-password" />
-      </div>
-      <button type="submit" class="btn primary wide" id="auth-submit">Войти</button>
-      <div id="auth-msg" class="form-msg"></div>
+    <p class="auth-sub">мессенджер для тех, кто в теме</p>
+
+    <form id="login-form" class="auth-form">
+      <h2>Вход</h2>
+      <input id="login-nick" placeholder="Ник" autocomplete="username" />
+      <input id="login-pass" type="password" placeholder="Пароль" autocomplete="current-password" />
+      <button type="submit" class="btn-accent">Войти</button>
+      <p class="switch-line">Нет аккаунта? <a href="#" id="show-register">Регистрация</a></p>
     </form>
+
+    <form id="register-form" class="auth-form" style="display:none">
+      <h2>Регистрация</h2>
+      <input id="reg-nick" placeholder="Ник (2-24 символа)" autocomplete="username" />
+      <input id="reg-pass" type="password" placeholder="Пароль (минимум 6)" autocomplete="new-password" />
+      <input id="reg-pass2" type="password" placeholder="Повторите пароль" autocomplete="new-password" />
+      <button type="submit" class="btn-accent">Создать аккаунт</button>
+      <p class="switch-line">Уже с нами? <a href="#" id="show-login">Войти</a></p>
+    </form>
+
+    <div id="recover-block" class="recover-block" style="display:none">
+      <h3>🔐 Запасной вход</h3>
+      <p class="hint">Введите секретный код, заданный в профиле этого аккаунта.</p>
+      <input id="recover-code" type="password" placeholder="Секретный код (минимум 10 символов)" />
+      <button class="btn-accent" id="btn-recover">Войти по коду</button>
+    </div>
+
+    <p class="error-line" id="auth-error"></p>
+    <div class="theme-dots small" id="auth-theme-dots">
+      <button class="dot" data-theme="terminal" title="Неоновый зелёный"></button>
+      <button class="dot" data-theme="cyan" title="Тёмно-циановый"></button>
+      <button class="dot" data-theme="pink" title="Яркий розовый"></button>
+      <button class="dot" data-theme="blue" title="Глубокий синий"></button>
+      <button class="dot" data-theme="red" title="Яростный красный"></button>
+      <button class="dot" data-theme="beet" title="Свекольно-фиолетовый"></button>
+    </div>
   </div>
   <script src="app.js"></script>
 </body>

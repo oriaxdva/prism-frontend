@@ -2,30 +2,47 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8" />
-  <title>Prism — Панель управления</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Prism — панель управления</title>
   <link rel="stylesheet" href="style.css" />
 </head>
-<body class="dashboard-mode">
-  <aside class="sidebar">
+<body>
+<div class="bg-grid"></div>
+<div class="app">
+  <aside class="sidebar glass" id="sidebar">
     <div class="logo">PRISM</div>
-    <nav class="menu">
-      <a href="#" class="menu-item active" data-view="work">Что сейчас в работе</a>
-      <a href="#" class="menu-item" data-view="chat">Чаты</a>
-      <a href="#" class="menu-item" data-view="friends">Друзья</a>
-      <a href="profile.html" class="menu-item">Профиль</a>
-      <div class="menu-spacer"></div>
-      <a href="#" class="menu-item danger" id="btn-logout">Выйти</a>
-    </nav>
-    <div class="theme-dots" id="theme-dots">
-      <button class="dot" data-theme="terminal" title="Терминальный зелёный"></button>
-      <button class="dot" data-theme="cyan" title="Тёмно-циановый"></button>
-      <button class="dot" data-theme="pink" title="Яркий розовый"></button>
-      <button class="dot" data-theme="blue" title="Глубокий синий"></button>
-      <button class="dot" data-theme="red" title="Яростный красный"></button>
-      <button class="dot" data-theme="beet" title="Свекольно-фиолетовый"></button>
+
+    <div class="profile-card" id="profile-card">
+      <div class="avatar" id="my-avatar">?</div>
+      <div class="pc-info">
+        <div class="pc-nick" id="my-nick">…</div>
+        <div class="pc-status" id="my-status"></div>
+      </div>
     </div>
+
+    <nav class="menu">
+      <a href="#" class="menu-item active" data-view="work"><span class="mi-ico">▣</span><span>В работе</span></a>
+      <a href="#" class="menu-item" data-view="chat"><span class="mi-ico">◇</span><span>Чаты</span><span class="badge" id="badge-chats" style="display:none"></span></a>
+      <a href="#" class="menu-item" data-view="groups"><span class="mi-ico">◈</span><span>Группы</span><span class="badge" id="badge-groups" style="display:none"></span></a>
+      <a href="#" class="menu-item" data-view="friends"><span class="mi-ico">⌘</span><span>Друзья</span><span class="badge" id="badge-friends" style="display:none"></span></a>
+      <a href="#" class="menu-item" data-view="profile"><span class="mi-ico">◉</span><span>Профиль</span></a>
+    </nav>
+
+    <div class="theme-section">
+      <div class="theme-label">Оформление</div>
+      <div class="theme-dots" id="theme-dots">
+        <button class="dot" data-theme="terminal" title="Неоновый зелёный"></button>
+        <button class="dot" data-theme="cyan" title="Тёмно-циановый"></button>
+        <button class="dot" data-theme="pink" title="Яркий розовый"></button>
+        <button class="dot" data-theme="blue" title="Глубокий синий"></button>
+        <button class="dot" data-theme="red" title="Яростный красный"></button>
+        <button class="dot" data-theme="beet" title="Свекольно-фиолетовый"></button>
+      </div>
+    </div>
+
     <footer class="sidebar-footer">
       <button class="btn-tiny" id="btn-support">Помощь</button>
+      <button class="btn-tiny danger" id="btn-logout">Выйти</button>
     </footer>
   </aside>
 
@@ -34,36 +51,85 @@
     <section id="view-work" class="view active">
       <header class="work-header">
         <h1>Что сейчас в работе</h1>
-        <span class="status-badge status-online" id="online-badge">Онлайн</span>
+        <span class="status-badge online">Онлайн</span>
       </header>
       <section class="metrics-grid">
-        <div class="metric-card"><h3>Сообщений</h3><span id="metric-messages" class="metric-value">--</span></div>
-        <div class="metric-card"><h3>Пользователей</h3><span id="metric-users" class="metric-value">--</span></div>
-        <div class="metric-card"><h3>Друзей</h3><span id="metric-friends" class="metric-value">--</span></div>
+        <div class="metric-card glass"><h3>Друзей</h3><span class="metric-value" id="metric-friends">--</span></div>
+        <div class="metric-card glass"><h3>Групп</h3><span class="metric-value" id="metric-groups">--</span></div>
+        <div class="metric-card glass"><h3>Непрочитанных</h3><span class="metric-value" id="metric-unread">--</span></div>
       </section>
-      <section class="task-board">
-        <h2>Текущие задачи</h2>
-        <ul class="task-list">
-          <li class="task-item"><span class="task-status done">✅</span><span>Мессенджер: чаты и друзья</span></li>
-          <li class="task-item"><span class="task-status done">✅</span><span>Профиль: ник, пароль, приватность</span></li>
-          <li class="task-item"><span class="task-status">⏳</span><span>Дальше по плану...</span></li>
-        </ul>
+      <section class="task-board glass">
+        <h2>Последние события</h2>
+        <ul class="task-list" id="events-list"><li class="event-empty">Пока тихо…</li></ul>
       </section>
     </section>
 
-    <!-- ВИД: ЧАТЫ -->
+    <!-- ВИД: ЧАТЫ (личные) -->
     <section id="view-chat" class="view">
       <header class="work-header"><h1>Чаты</h1></header>
       <div class="chat-grid">
-        <ul class="chat-list" id="chat-list"></ul>
-        <div class="chat-window">
-          <div id="chat-empty" class="chat-empty">Выберите чат слева</div>
-          <div id="chat-active" class="chat-active" style="display:none">
+        <div class="chat-left glass">
+          <input id="chat-search" class="search-input" placeholder="Поиск по чатам…" />
+          <ul class="chat-list" id="chat-list"></ul>
+        </div>
+        <div class="chat-window glass">
+          <div class="chat-empty" id="chat-empty">Выберите чат слева</div>
+          <div class="chat-active" id="chat-active" style="display:none">
             <div class="chat-title" id="chat-title"></div>
             <div class="chat-messages" id="chat-messages"></div>
-            <form id="msg-form" class="msg-form">
-              <input id="msg-input" autocomplete="off" placeholder="Сообщение..." maxlength="2000" />
-              <button type="submit">➤</button>
+            <form class="msg-form" id="msg-form">
+              <textarea id="msg-input" rows="1" placeholder="Сообщение… (Enter — отправить, Shift+Enter — перенос)" maxlength="2000"></textarea>
+              <button type="submit" title="Отправить">➤</button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ВИД: ГРУППЫ -->
+    <section id="view-groups" class="view">
+      <header class="work-header"><h1>Группы</h1></header>
+      <div class="groups-top">
+        <form class="inline-form glass" id="group-create-form">
+          <input id="group-name-input" placeholder="Название новой группы…" maxlength="40" />
+          <button type="submit" class="btn-accent">Создать</button>
+        </form>
+        <form class="inline-form glass" id="group-join-form">
+          <input id="group-code-input" placeholder="Код приглашения…" maxlength="8" />
+          <button type="submit" class="btn-ghost">Войти по коду</button>
+        </form>
+      </div>
+      <div class="chat-grid">
+        <div class="chat-left glass">
+          <ul class="chat-list" id="group-list"></ul>
+        </div>
+        <div class="chat-window glass">
+          <div class="chat-empty" id="group-empty">Выберите группу слева</div>
+          <div class="chat-active" id="group-active" style="display:none">
+            <div class="chat-title group-title">
+              <span id="group-title"></span>
+              <span class="member-count" id="group-count"></span>
+            </div>
+            <div class="group-body">
+              <div class="chat-messages" id="group-messages"></div>
+              <aside class="members-panel glass" id="members-panel">
+                <div class="members-head">Участники</div>
+                <ul id="members-list"></ul>
+                <div class="group-admin" id="group-admin">
+                  <div class="admin-row">
+                    <span class="invite-code" id="invite-code"></span>
+                    <button class="btn-tiny" id="btn-copy-code" type="button">Копировать</button>
+                  </div>
+                  <button class="btn-tiny" id="btn-rename-group" type="button">Переименовать</button>
+                  <button class="btn-tiny" id="btn-add-member" type="button">Добавить участника</button>
+                  <button class="btn-tiny warn" id="btn-leave-group" type="button">Покинуть группу</button>
+                  <button class="btn-tiny danger" id="btn-delete-group" type="button">Удалить группу</button>
+                </div>
+              </aside>
+            </div>
+            <form class="msg-form" id="gmsg-form">
+              <textarea id="gmsg-input" rows="1" placeholder="Сообщение в группу… (Enter — отправить)" maxlength="2000"></textarea>
+              <button type="submit" title="Отправить">➤</button>
             </form>
           </div>
         </div>
@@ -74,16 +140,68 @@
     <section id="view-friends" class="view">
       <header class="work-header"><h1>Друзья</h1></header>
       <div class="friends-panel">
-        <input id="friend-search" placeholder="Поиск по нику (минимум 2 символа)..." />
-        <ul id="search-results" class="friend-list"></ul>
-        <h3>Входящие заявки</h3>
-        <ul id="friend-requests" class="friend-list"></ul>
-        <h3>Мои друзья</h3>
-        <ul id="friends-list" class="friend-list"></ul>
+        <div class="glass panel">
+          <h3>Найти людей</h3>
+          <input id="friend-search" placeholder="Поиск по нику (минимум 2 символа)…" />
+          <ul id="search-results" class="friend-list"></ul>
+        </div>
+        <div class="glass panel">
+          <h3>Входящие заявки</h3>
+          <ul id="friend-requests" class="friend-list"></ul>
+        </div>
+        <div class="glass panel">
+          <h3>Мои друзья</h3>
+          <ul id="friends-list" class="friend-list"></ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- ВИД: ПРОФИЛЬ -->
+    <section id="view-profile" class="view">
+      <header class="work-header"><h1>Профиль</h1></header>
+      <div class="friends-panel">
+        <div class="glass panel">
+          <h3>Основное</h3>
+          <label class="field-label">Ник</label>
+          <div class="row-flex">
+            <input id="prof-nick" />
+            <button class="btn-accent" id="btn-save-nick">Сменить ник</button>
+          </div>
+          <label class="field-label">Статус</label>
+          <div class="row-flex">
+            <input id="prof-status" maxlength="100" placeholder="Например: собери базу к пятнице" />
+            <button class="btn-accent" id="btn-save-status">Сохранить</button>
+          </div>
+          <label class="field-label">Тема оформления</label>
+          <div class="theme-grid" id="theme-grid"></div>
+        </div>
+        <div class="glass panel">
+          <h3>Приватность</h3>
+          <div class="toggle-row"><span>Принимать сообщения только от друзей</span><button class="toggle" id="tg-dm" data-key="only_friends_can_dm"></button></div>
+          <div class="toggle-row"><span>Скрывать мой статус «в сети»</span><button class="toggle" id="tg-hs" data-key="hide_status"></button></div>
+          <div class="toggle-row"><span>Скрывать прочтение моих сообщений</span><button class="toggle" id="tg-hr" data-key="hide_reads"></button></div>
+        </div>
+        <div class="glass panel">
+          <h3>Смена пароля</h3>
+          <input id="pass-old" type="password" placeholder="Старый пароль" />
+          <input id="pass-new" type="password" placeholder="Новый пароль (минимум 6)" />
+          <input id="pass-new2" type="password" placeholder="Повторите новый пароль" />
+          <button class="btn-accent" id="btn-save-pass">Сменить пароль</button>
+        </div>
+        <div class="glass panel">
+          <h3>Секретный код восстановления</h3>
+          <p class="hint" id="recovery-state">Код пока не задан</p>
+          <input id="rec-code" type="password" placeholder="Секретный код (минимум 10 символов)" />
+          <input id="rec-pass" type="password" placeholder="Ваш текущий пароль (подтверждение)" />
+          <button class="btn-accent" id="btn-save-rec">Сохранить код</button>
+          <p class="hint">Код позволяет войти, если забыт пароль. В базе он хранится только в виде хэша и не показывается никому — даже вам.</p>
+        </div>
       </div>
     </section>
   </main>
-
-  <script src="app.js"></script>
+</div>
+<div class="emoji-picker" id="emoji-picker" style="display:none"></div>
+<div class="toast" id="toast"></div>
+<script src="app.js"></script>
 </body>
 </html>

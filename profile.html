@@ -5,95 +5,60 @@
   <title>Prism — Профиль</title>
   <link rel="stylesheet" href="style.css" />
 </head>
-<body class="dashboard-mode">
-  <aside class="sidebar">
-    <div class="logo">PRISM</div>
-    <nav class="menu">
-      <a href="main.html" class="menu-item">← Назад к панели</a>
-      <a href="#" class="menu-item active">Профиль</a>
-    </nav>
-    <div class="theme-dots" id="theme-dots">
-      <button class="dot" data-theme="terminal" title="Терминальный зелёный"></button>
-      <button class="dot" data-theme="cyan" title="Тёмно-циановый"></button>
-      <button class="dot" data-theme="pink" title="Яркий розовый"></button>
-      <button class="dot" data-theme="blue" title="Глубокий синий"></button>
-      <button class="dot" data-theme="red" title="Яростный красный"></button>
-      <button class="dot" data-theme="beet" title="Свекольно-фиолетовый"></button>
-    </div>
-    <footer class="sidebar-footer">
-      <button class="btn-tiny" id="btn-logout">Выйти</button>
-    </footer>
-  </aside>
+<body>
+  <div class="profile-wrap">
+    <a href="main.html">← Назад к панели</a>
 
-  <main class="work-area">
-    <header class="work-header">
-      <h1>Профиль</h1>
-      <span class="status-badge status-online">Онлайн</span>
-    </header>
-
-    <!-- Ник и статус -->
-    <section class="panel">
+    <div class="profile-card">
       <h2>Основное</h2>
-      <div class="field">
-        <label for="p-nick">Ник</label>
-        <div class="field-row">
-          <input id="p-nick" maxlength="30" />
-          <button id="btn-save-nick" class="btn">Сменить ник</button>
-        </div>
-      </div>
-      <div class="field">
-        <label for="p-status">Статус</label>
-        <input id="p-status" maxlength="80" placeholder="Например: на связи" />
-      </div>
-      <div class="field">
-        <label>Тема оформления</label>
-        <div class="theme-picker" id="theme-picker"></div>
-      </div>
-      <button id="btn-save-profile" class="btn primary">Сохранить</button>
-      <div id="profile-msg" class="form-msg"></div>
-    </section>
+      <label for="pf-nick">Ник</label>
+      <input type="text" id="pf-nick" maxlength="24" />
+      <label for="pf-status">Статус</label>
+      <input type="text" id="pf-status" maxlength="100" placeholder="Например: на связи" />
+      <button class="btn-accent" id="save-profile">Сохранить</button>
+      <div class="profile-msg" id="profile-msg"></div>
+    </div>
 
-    <!-- Приватность -->
-    <section class="panel">
+    <div class="profile-card">
       <h2>Приватность</h2>
-      <label class="switch">
-        <input type="checkbox" id="p-hide-online" />
-        <span class="slider"></span>
-        <span class="switch-label">Скрывать статус «онлайн»</span>
-      </label>
-      <label class="switch">
-        <input type="checkbox" id="p-hide-read" />
-        <span class="slider"></span>
-        <span class="switch-label">Не показывать галочку прочтения другим</span>
-      </label>
-      <label class="switch">
-        <input type="checkbox" id="p-only-friends" />
-        <span class="slider"></span>
-        <span class="switch-label">Писать мне могут только друзья</span>
-      </label>
-      <p class="hint">Переключатели сохраняются автоматически.</p>
-    </section>
+      <div class="toggle-row">
+        <span>Скрывать статус «онлайн»</span>
+        <label class="switch"><input type="checkbox" id="tgl-online"><span class="slider"></span></label>
+      </div>
+      <div class="toggle-row">
+        <span>Скрывать галочки «прочитано»</span>
+        <label class="switch"><input type="checkbox" id="tgl-read"><span class="slider"></span></label>
+      </div>
+      <div class="toggle-row">
+        <span>Принимать сообщения только от друзей</span>
+        <label class="switch"><input type="checkbox" id="tgl-dm"><span class="slider"></span></label>
+      </div>
+    </div>
 
-    <!-- Смена пароля -->
-    <section class="panel">
+    <div class="profile-card">
       <h2>Смена пароля</h2>
-      <div class="field">
-        <label for="p-old-pass">Старый пароль</label>
-        <input id="p-old-pass" type="password" autocomplete="current-password" />
-      </div>
-      <div class="field">
-        <label for="p-new-pass">Новый пароль (минимум 6 символов)</label>
-        <input id="p-new-pass" type="password" autocomplete="new-password" />
-      </div>
-      <div class="field">
-        <label for="p-new-pass2">Повторите новый пароль</label>
-        <input id="p-new-pass2" type="password" autocomplete="new-password" />
-      </div>
-      <button id="btn-change-pass" class="btn">Сменить пароль</button>
-      <div id="pass-msg" class="form-msg"></div>
-    </section>
-  </main>
+      <label for="pw-old">Старый пароль</label>
+      <input type="password" id="pw-old" />
+      <label for="pw-new">Новый пароль</label>
+      <input type="password" id="pw-new" />
+      <label for="pw-new2">Повторите новый пароль</label>
+      <input type="password" id="pw-new2" />
+      <button class="btn-accent" id="save-password">Сменить пароль</button>
+      <div class="pw-msg" id="pw-msg"></div>
+    </div>
 
+    <div class="profile-card">
+      <h2>Тема оформления</h2>
+      <div id="profile-themes">
+        <button class="dot" data-theme="terminal" title="Терминальный зелёный"></button>
+        <button class="dot" data-theme="cyan" title="Тёмно-циановый"></button>
+        <button class="dot" data-theme="pink" title="Яркий розовый"></button>
+        <button class="dot" data-theme="blue" title="Глубокий синий"></button>
+        <button class="dot" data-theme="red" title="Яростный красный"></button>
+        <button class="dot" data-theme="beet" title="Свекольно-фиолетовый"></button>
+      </div>
+    </div>
+  </div>
   <script src="app.js"></script>
 </body>
 </html>
