@@ -6,21 +6,24 @@
   <link rel="stylesheet" href="style.css" />
 </head>
 <body class="auth-mode">
-  <div class="auth-wrap">
+  <div class="auth-card">
     <div class="logo big">PRISM</div>
-    <div class="auth-card">
-      <div class="auth-tabs">
-        <button class="tab active" data-tab="login" type="button">Вход</button>
-        <button class="tab" data-tab="register" type="button">Регистрация</button>
-      </div>
-      <form id="auth-form">
-        <input id="nick" type="text" placeholder="Ник" maxlength="20" required />
-        <input id="password" type="password" placeholder="Пароль" required />
-        <button class="btn-primary" type="submit">Войти</button>
-      </form>
-      <p id="auth-error" class="auth-error"></p>
+    <div class="auth-tabs">
+      <button id="tab-login" class="tab active">Вход</button>
+      <button id="tab-register" class="tab">Регистрация</button>
     </div>
-    <div class="theme-dots" id="theme-dots"></div>
+    <form id="auth-form">
+      <div class="field">
+        <label for="a-nick">Ник</label>
+        <input id="a-nick" autocomplete="username" maxlength="30" />
+      </div>
+      <div class="field">
+        <label for="a-pass">Пароль</label>
+        <input id="a-pass" type="password" autocomplete="current-password" />
+      </div>
+      <button type="submit" class="btn primary wide" id="auth-submit">Войти</button>
+      <div id="auth-msg" class="form-msg"></div>
+    </form>
   </div>
   <script src="app.js"></script>
 </body>

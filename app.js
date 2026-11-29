@@ -1,379 +1,374 @@
-// ================= PRISM APP.JS =================
-const API = "http://127.0.0.1:5000";
+/* PRISM — логика фронтенда */
+const API = 'http://127.0.0.1:5000';
 
-const THEMES = [
-  { id: "terminal", name: "Терминальный зелёный", color: "#00ff66" },
-  { id: "cyan",     name: "Тёмно-циановый",       color: "#00a8cc" },
-  { id: "pink",     name: "Яркий розовый",        color: "#ff2fa0" },
-  { id: "blue",     name: "Глубокий синий",       color: "#2f5bff" },
-  { id: "red",      name: "Яростный красный",     color: "#ff3344" },
-  { id: "beet",     name: "Свекольно-фиолетовый", color: "#a0155f" },
-];
+const THEMES = {
+  terminal: '#00ff66',
+  cyan: '#00a8cc',
+  pink: '#ff2fa0',
+  blue: '#2f5bff',
+  red: '#ff3344',
+  beet: '#a0155f'
+};
+const THEME_NAMES = {
+  terminal: 'Терминальный зелёный',
+  cyan: 'Тёмно-циановый',
+  pink: 'Яркий розовый',
+  blue: 'Глубокий синий',
+  red: 'Яростный красный',
+  beet: 'Свекольно-фиолетовый'
+};
+const HEX_TO_THEME = Object.fromEntries(Object.entries(THEMES).map(([k, v]) => [v, k]));
 
-// ---------- Темы ----------
-function applyTheme(id) {
-  if (!THEMES.some(t => t.id === id)) id = "cyan";
-  document.body.dataset.theme = id;
-  localStorage.setItem("prism-theme", id);
+/* ---------- Темы ---------- */
+
+function applyTheme(name) {
+  const color = THEMES[name] || THEMES.cyan;
+  document.documentElement.style.setProperty('--accent', color);
+  document.documentElement.style.setProperty('--accent-soft', color + '33');
+  document.documentElement.style.setProperty('--accent-glow', color + '55');
+  document.querySelectorAll('#theme-dots .dot, #theme-picker .dot').forEach(d => {
+    d.classList.toggle('active', d.dataset.theme === name);
+  });
 }
 
-function currentTheme() {
-  return localStorage.getItem("prism-theme") || "cyan";
-}
-
-function hexToTheme(hex) {
-  const t = THEMES.find(t => t.color.toLowerCase() === (hex || "").toLowerCase());
-  return t ? t.id : "cyan";
-}
-
-function renderThemeDots(container, onPick) {
-  if (!container) return;
-  container.innerHTML = "";
-  for (const t of THEMES) {
-    const dot = document.createElement("button");
-    dot.className = "theme-dot" + (t.id === currentTheme() ? " active" : "");
-    dot.style.background = t.color;
-    dot.title = t.name;
-    dot.onclick = () => {
-      applyTheme(t.id);
-      container.querySelectorAll(".theme-dot").forEach(d => d.classList.remove("active"));
-      dot.classList.add("active");
-      if (onPick) onPick(t.id);
-    };
-    container.appendChild(dot);
+function initTheme(name, saveServer) {
+  applyTheme(name);
+  localStorage.setItem('prism-theme', name);
+  if (saveServer) {
+    fetch(API + '/profile', {
+      method: 'PUT',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ accent_color: name })
+    }).catch(() => {});
   }
 }
 
-// ---------- Утилиты ----------
-function el(id) { return document.getElementById(id); }
+document.addEventListener('click', (e) => {
+  const dot = e.target.closest('.dot');
+  if (dot) initTheme(dot.dataset.theme, true);
+});
 
-function esc(s) {
-  const d = document.createElement("div");
-  d.textContent = s == null ? "" : s;
-  return d.innerHTML;
-}
-
-function debounce(fn, ms) {
-  let t;
-  return (...args) => { clearTimeout(t); t = setTimeout(() => fn(...args), ms); };
-}
+/* ---------- Помощник запросов ---------- */
 
 async function api(path, opts = {}) {
-  const res = await fetch(`${API}${path}`, {
-    credentials: "include",
-    headers: { "Content-Type": "application/json" },
-    ...opts,
+  const res = await fetch(API + path, {
+    credentials: 'include',
+    headers: opts.body ? { 'Content-Type': 'application/json' } : {},
+    ...opts
   });
-  if (res.status === 401) {
-    window.location.href = "index.html";
-    throw new Error("unauthorized");
-  }
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || "Ошибка сервера");
-  return data;
+  let data = {};
+  try { data = await res.json(); } catch (e) {}
+  return { ok: res.ok, status: res.status, data };
 }
 
-// ================= СТРАНИЦА ВХОДА =================
-function initAuthPage() {
-  applyTheme(currentTheme());
-  renderThemeDots(el("theme-dots"));
+function showMsg(el, text, ok) {
+  if (!el) return;
+  el.textContent = text;
+  el.classList.remove('ok', 'err');
+  if (ok === true) el.classList.add('ok');
+  if (ok === false) el.classList.add('err');
+}
 
-  let mode = "login";
-  const form = el("auth-form");
-  const submitBtn = form.querySelector("button[type=submit]");
-  const errEl = el("auth-error");
+/* ---------- Страница входа ---------- */
 
-  document.querySelectorAll(".auth-tabs .tab").forEach(tab => {
-    tab.onclick = () => {
-      document.querySelectorAll(".auth-tabs .tab").forEach(t => t.classList.remove("active"));
-      tab.classList.add("active");
-      mode = tab.dataset.tab;
-      submitBtn.textContent = mode === "login" ? "Войти" : "Создать аккаунт";
-      errEl.textContent = "";
-    };
-  });
+const authForm = document.getElementById('auth-form');
+if (authForm) {
+  const tabLogin = document.getElementById('tab-login');
+  const tabRegister = document.getElementById('tab-register');
+  const submit = document.getElementById('auth-submit');
+  const msg = document.getElementById('auth-msg');
+  let mode = 'login';
 
-  form.onsubmit = async (e) => {
+  const savedTheme = localStorage.getItem('prism-theme');
+  if (savedTheme) applyTheme(savedTheme);
+
+  function setMode(m) {
+    mode = m;
+    tabLogin.classList.toggle('active', m === 'login');
+    tabRegister.classList.toggle('active', m === 'register');
+    submit.textContent = m === 'login' ? 'Войти' : 'Зарегистрироваться';
+  }
+  tabLogin.addEventListener('click', () => setMode('login'));
+  tabRegister.addEventListener('click', () => setMode('register'));
+
+  authForm.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const nick = el("nick").value.trim();
-    const password = el("password").value;
-    errEl.textContent = "";
-    try {
-      const res = await fetch(`${API}/${mode}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ nick, password }),
-      });
-      const data = await res.json();
-      if (!res.ok) { errEl.textContent = data.error || "Ошибка"; return; }
-      window.location.href = "main.html";
-    } catch {
-      errEl.textContent = "Сервер недоступен. Запусти бэкенд: python app.py";
+    const nick = document.getElementById('a-nick').value.trim();
+    const password = document.getElementById('a-pass').value;
+    const path = mode === 'login' ? '/login' : '/register';
+    const r = await api(path, { method: 'POST', body: JSON.stringify({ nick, password }) });
+    if (r.ok) {
+      window.location.href = 'main.html';
+    } else {
+      showMsg(msg, r.data.error || 'Ошибка', false);
     }
-  };
+  });
 }
 
-// ================= ГЛАВНАЯ ПАНЕЛЬ =================
-let me = null;
-let currentPeer = null;
+/* ---------- Профиль ---------- */
 
-function switchView(view) {
-  document.querySelectorAll(".menu-item[data-view]")
-    .forEach(i => i.classList.toggle("active", i.dataset.view === view));
-  document.querySelectorAll(".view")
-    .forEach(v => v.classList.toggle("active", v.id === `view-${view}`));
-  const titles = { work: "Что сейчас в работе", chats: "Чаты", friends: "Друзья" };
-  el("view-title").textContent = titles[view] || "Prism";
-}
+const profilePage = document.getElementById('p-nick');
+if (profilePage) {
+  let currentTheme = 'cyan';
 
-async function loadStats() {
-  try {
-    const s = await api("/stats");
-    el("metric-messages").textContent = s.total_messages;
-    el("metric-unread").textContent = s.unread;
-    el("metric-friends").textContent = s.total_friends;
-  } catch {}
-}
+  async function loadProfile() {
+    const r = await api('/profile');
+    if (!r.ok) { window.location.href = 'index.html'; return; }
+    document.getElementById('p-nick').value = r.data.nick;
+    document.getElementById('p-status').value = r.data.status_text || '';
+    document.getElementById('p-hide-online').checked = r.data.hide_online_status;
+    document.getElementById('p-hide-read').checked = r.data.hide_read_receipts;
+    document.getElementById('p-only-friends').checked = r.data.only_friends_can_dm;
 
-// ---------- Чаты ----------
-async function loadChats(quiet) {
-  try {
-    const data = await api("/chats");
-    const list = el("chat-list");
-    if (!data.chats.length) {
-      list.innerHTML = `<li class="empty">Пока нет чатов. Добавь друзей во вкладке «Друзья» и напиши первым!</li>`;
+    let theme = HEX_TO_THEME[r.data.accent_color] || r.data.accent_color || 'cyan';
+    if (!THEMES[theme]) theme = 'cyan';
+    currentTheme = theme;
+
+    // Сетка тем в профиле
+    const picker = document.getElementById('theme-picker');
+    picker.innerHTML = Object.entries(THEMES).map(([key, color]) => `
+      <button class="dot" data-theme="${key}" title="${THEME_NAMES[key]}"
+        style="background:${color}"></button>
+    `).join('');
+    applyTheme(theme);
+
+    // Автосохранение переключателей
+    ['p-hide-online', 'p-hide-read', 'p-only-friends'].forEach(id => {
+      document.getElementById(id).addEventListener('change', savePrivacy);
+    });
+  }
+
+  async function savePrivacy() {
+    const body = {
+      hide_online_status: document.getElementById('p-hide-online').checked,
+      hide_read_receipts: document.getElementById('p-hide-read').checked,
+      only_friends_can_dm: document.getElementById('p-only-friends').checked
+    };
+    const r = await api('/profile', { method: 'PUT', body: JSON.stringify(body) });
+    showMsg(document.getElementById('profile-msg'),
+      r.ok ? 'Настройки приватности сохранены' : (r.data.error || 'Ошибка сохранения'), r.ok);
+  }
+
+  document.getElementById('btn-save-profile').addEventListener('click', async () => {
+    const body = {
+      accent_color: currentTheme,
+      status_text: document.getElementById('p-status').value.trim()
+    };
+    const r = await api('/profile', { method: 'PUT', body: JSON.stringify(body) });
+    showMsg(document.getElementById('profile-msg'), r.ok ? 'Сохранено!' : (r.data.error || 'Ошибка'), r.ok);
+  });
+
+  document.getElementById('btn-save-nick').addEventListener('click', async () => {
+    const nick = document.getElementById('p-nick').value.trim();
+    const r = await api('/profile', { method: 'PUT', body: JSON.stringify({ nick }) });
+    showMsg(document.getElementById('profile-msg'),
+      r.ok ? 'Ник изменён на «' + nick + '»' : (r.data.error || 'Ошибка'), r.ok);
+  });
+
+  document.getElementById('btn-change-pass').addEventListener('click', async () => {
+    const msgEl = document.getElementById('pass-msg');
+    const old_password = document.getElementById('p-old-pass').value;
+    const new_password = document.getElementById('p-new-pass').value;
+    const new_password2 = document.getElementById('p-new-pass2').value;
+
+    if (new_password !== new_password2) {
+      showMsg(msgEl, 'Новые пароли не совпадают', false);
       return;
     }
-    list.innerHTML = data.chats.map(c => `
-      <li class="chat-item ${currentPeer === c.peer_id ? "active" : ""}" data-id="${c.peer_id}">
-        <span class="chat-nick">${esc(c.nick)}${c.unread ? ` <span class="unread-badge">${c.unread}</span>` : ""}</span>
-        <span class="chat-preview">${esc(c.last_message || "")}</span>
-      </li>
-    `).join("");
-    list.querySelectorAll(".chat-item").forEach(item => {
-      item.onclick = () => openChat(Number(item.dataset.id));
+    const r = await api('/profile/password', {
+      method: 'POST',
+      body: JSON.stringify({ old_password, new_password })
     });
-  } catch (e) { if (!quiet) console.error(e); }
-}
-
-async function openChat(peerId) {
-  currentPeer = peerId;
-  document.querySelectorAll(".chat-item").forEach(i =>
-    i.classList.toggle("active", Number(i.dataset.id) === peerId));
-  await refreshChat();
-  loadChats(true);
-}
-
-async function refreshChat() {
-  if (!currentPeer) return;
-  try {
-    const data = await api(`/messages/${currentPeer}`);
-    el("chat-header").innerHTML =
-      `<b>${esc(data.peer.nick)}</b>` +
-      (data.peer.status_text ? ` <span class="chat-status">${esc(data.peer.status_text)}</span>` : "");
-    const box = el("chat-messages");
-    box.innerHTML = data.messages.map(m => `
-      <div class="msg ${m.sender_id === me.user_id ? "mine" : "theirs"}">
-        <div class="msg-text">${esc(m.content)}</div>
-        ${m.sender_id === me.user_id ? `<div class="msg-meta">${m.read ? "✓✓" : "✓"}</div>` : ""}
-      </div>
-    `).join("");
-    box.scrollTop = box.scrollHeight;
-  } catch (e) {
-    el("chat-header").textContent = e.message;
-  }
-}
-
-async function sendMessage(e) {
-  e.preventDefault();
-  const input = el("chat-input");
-  const content = input.value.trim();
-  if (!content || !currentPeer) return;
-  try {
-    await api("/messages/send", {
-      method: "POST",
-      body: JSON.stringify({ peer_id: currentPeer, content }),
-    });
-    input.value = "";
-    await refreshChat();
-    loadChats(true);
-  } catch (err) {
-    alert(err.message);
-  }
-}
-
-// ---------- Друзья ----------
-async function searchUsers() {
-  const q = el("search-input").value.trim();
-  try {
-    const data = await api(`/users/search?q=${encodeURIComponent(q)}`);
-    const list = el("search-results");
-    if (!data.users.length) {
-      list.innerHTML = `<li class="empty">Никого не нашлось</li>`;
-      return;
+    if (r.ok) {
+      showMsg(msgEl, 'Пароль обновлён', true);
+      ['p-old-pass', 'p-new-pass', 'p-new-pass2'].forEach(id => document.getElementById(id).value = '');
+    } else {
+      showMsg(msgEl, r.data.error || 'Ошибка', false);
     }
-    list.innerHTML = data.users.map(u => {
-      let action;
-      if (u.relation === "friend") action = `<span class="pill ok">Друзья</span>`;
-      else if (u.relation === "pending") action = `<span class="pill">Заявка отправлена</span>`;
-      else if (u.relation === "incoming") action = `<span class="pill">Хочет добавить тебя</span>`;
-      else action = `<button class="btn-small" data-add="${u.id}">+ Добавить</button>`;
-      return `<li class="user-item">
-        <span class="user-nick">${esc(u.nick)}</span>
-        <span class="user-status">${esc(u.status_text || "")}</span>
-        ${action}
-      </li>`;
-    }).join("");
-    list.querySelectorAll("[data-add]").forEach(b => b.onclick = async () => {
-      try {
-        await api("/friends/request", { method: "POST", body: JSON.stringify({ user_id: Number(b.dataset.add) }) });
-        searchUsers();
-        loadFriendsData();
-      } catch (e) { alert(e.message); }
-    });
-  } catch (e) { console.error(e); }
+  });
+
+  loadProfile();
 }
 
-async function loadFriendsData() {
-  try {
-    const data = await api("/friends");
+/* ---------- Панель (main.html) ---------- */
 
-    el("requests-count").textContent = data.requests.length;
-    el("requests-list").innerHTML = data.requests.length
-      ? data.requests.map(r => `
-        <li class="user-item">
-          <span class="user-nick">${esc(r.from_nick)}</span>
-          <span class="user-actions">
-            <button class="btn-small" data-accept="${r.id}">✓ Принять</button>
-            <button class="btn-small ghost" data-decline="${r.id}">✕</button>
-          </span>
-        </li>`).join("")
-      : `<li class="empty">Заявок нет</li>`;
+const workArea = document.querySelector('.work-area');
+if (workArea) {
+  let myId = null;
+  let currentChatId = null;
+  let chatTimer = null;
 
-    el("friends-list").innerHTML = data.friends.length
-      ? data.friends.map(f => `
-        <li class="user-item">
-          <span class="user-nick">${esc(f.nick)}</span>
-          ${f.unread ? `<span class="unread-badge">${f.unread}</span>` : ""}
-          <button class="btn-small" data-write="${f.id}">Написать</button>
-        </li>`).join("")
-      : `<li class="empty">Пока никого. Найди людей слева!</li>`;
-
-    el("requests-list").querySelectorAll("[data-accept]").forEach(b => b.onclick = async () => {
-      await api("/friends/respond", {
-        method: "POST",
-        body: JSON.stringify({ request_id: Number(b.dataset.accept), action: "accept" }),
-      });
-      loadFriendsData(); searchUsers(); loadChats(true); loadStats();
-    });
-    el("requests-list").querySelectorAll("[data-decline]").forEach(b => b.onclick = async () => {
-      await api("/friends/respond", {
-        method: "POST",
-        body: JSON.stringify({ request_id: Number(b.dataset.decline), action: "decline" }),
-      });
-      loadFriendsData(); searchUsers();
-    });
-    el("friends-list").querySelectorAll("[data-write]").forEach(b => b.onclick = () => {
-      switchView("chats");
-      openChat(Number(b.dataset.write));
-    });
-  } catch (e) { console.error(e); }
-}
-
-function initMainPage() {
-  applyTheme(currentTheme());
-  renderThemeDots(el("theme-dots"));
-
-  api("/me").then(u => {
-    me = u;
-    el("user-badge").textContent = `Онлайн: ${u.nick}`;
+  // Проверка авторизации
+  api('/profile').then(r => {
+    if (!r.ok) { window.location.href = 'index.html'; return; }
+    myId = r.data;
+    const badge = document.getElementById('online-badge');
+    if (badge) badge.textContent = 'Онлайн: ' + r.data.nick;
     loadStats();
     loadChats();
-    loadFriendsData();
-    searchUsers();
-  }).catch(() => {});
-
-  document.querySelectorAll(".menu-item[data-view]").forEach(item => {
-    item.onclick = (e) => { e.preventDefault(); switchView(item.dataset.view); };
+    chatTimer = setInterval(loadChats, 3000);
   });
 
-  el("logout-btn").onclick = async (e) => {
-    e.preventDefault();
-    await fetch(`${API}/logout`, { method: "POST", credentials: "include" });
-    window.location.href = "index.html";
-  };
+  // Переключение видов
+  document.querySelectorAll('.menu-item[data-view]').forEach(item => {
+    item.addEventListener('click', (e) => {
+      e.preventDefault();
+      document.querySelectorAll('.menu-item[data-view]').forEach(i => i.classList.remove('active'));
+      item.classList.add('active');
+      document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+      document.getElementById('view-' + item.dataset.view).classList.add('active');
+      if (item.dataset.view === 'friends') loadFriends();
+      if (item.dataset.view === 'work') loadStats();
+    });
+  });
 
-  el("chat-form").onsubmit = sendMessage;
-  el("search-input").oninput = debounce(searchUsers, 300);
-
-  // автообновление чата каждые 3 секунды
-  setInterval(() => {
-    if (currentPeer && el("view-chats").classList.contains("active")) {
-      refreshChat();
-      loadChats(true);
-      loadStats();
-    }
-  }, 3000);
-}
-
-// ================= СТРАНИЦА ПРОФИЛЯ =================
-function initProfilePage() {
-  applyTheme(currentTheme());
-  renderThemeDots(el("theme-dots"));
-
-  const grid = el("theme-options");
-  for (const t of THEMES) {
-    const card = document.createElement("button");
-    card.className = "theme-card" + (t.id === currentTheme() ? " active" : "");
-    card.type = "button";
-    card.innerHTML = `<span class="swatch" style="background:${t.color}"></span>${t.name}`;
-    card.onclick = () => {
-      applyTheme(t.id);
-      grid.querySelectorAll(".theme-card").forEach(c => c.classList.remove("active"));
-      card.classList.add("active");
-    };
-    grid.appendChild(card);
+  async function loadStats() {
+    const r = await api('/stats');
+    if (!r.ok) return;
+    document.getElementById('metric-messages').textContent = r.data.total_messages;
+    document.getElementById('metric-users').textContent = r.data.total_users;
+    document.getElementById('metric-friends').textContent = r.data.total_friends;
   }
 
-  api("/profile").then(p => {
-    el("profile-nick").textContent = p.nick;
-    el("user-badge").textContent = `Онлайн: ${p.nick}`;
-    el("hide_online_status").checked = p.hide_online_status;
-    el("hide_read_receipts").checked = p.hide_read_receipts;
-    el("only_friends_can_dm").checked = p.only_friends_can_dm;
-    el("status_text").value = p.status_text || "";
-    applyTheme(hexToTheme(p.accent_color));
-  }).catch(() => {});
+  // ---- Чаты ----
+  async function loadChats() {
+    const r = await api('/chats');
+    if (!r.ok) return;
+    const list = document.getElementById('chat-list');
+    list.innerHTML = r.data.chats.map(c => `
+      <li class="chat-item ${c.id === currentChatId ? 'active' : ''}" data-id="${c.id}">
+        <span class="chat-nick">${escapeHtml(c.nick)}</span>
+        ${c.unread ? `<span class="unread-badge">${c.unread}</span>` : ''}
+      </li>
+    `).join('') || '<li class="chat-empty small">Пока нет чатов. Добавь друзей!</li>';
+    list.querySelectorAll('.chat-item').forEach(el => {
+      el.addEventListener('click', () => openChat(+el.dataset.id, el.dataset.nick));
+    });
+    loadStats();
+  }
 
-  el("save-profile").onclick = async () => {
-    const body = {
-      hide_online_status: el("hide_online_status").checked,
-      hide_read_receipts: el("hide_read_receipts").checked,
-      only_friends_can_dm: el("only_friends_can_dm").checked,
-      accent_color: currentTheme(),
-      status_text: el("status_text").value,
-    };
-    try {
-      await api("/profile", { method: "PUT", body: JSON.stringify(body) });
-      el("profile-msg").textContent = "Сохранено!";
-      setTimeout(() => (el("profile-msg").textContent = ""), 2000);
-    } catch (e) {
-      el("profile-msg").textContent = "Ошибка: " + e.message;
-    }
-  };
+  async function openChat(id, nick) {
+    currentChatId = id;
+    document.getElementById('chat-empty').style.display = 'none';
+    document.getElementById('chat-active').style.display = 'flex';
+    document.getElementById('chat-title').textContent = nick;
+    await refreshChat();
+    loadChats();
+  }
 
-  el("logout-btn").onclick = async (e) => {
+  async function refreshChat() {
+    if (!currentChatId) return;
+    const r = await api('/messages/' + currentChatId);
+    if (!r.ok) return;
+    const box = document.getElementById('chat-messages');
+    box.innerHTML = r.data.messages.map(m => {
+      const mine = m.sender_id === myId.user_id;
+      return `
+        <div class="msg ${mine ? 'mine' : 'theirs'}">
+          <div class="msg-text">${escapeHtml(m.content)}</div>
+          <div class="msg-meta">${mine ? (m.read ? '✓✓' : '✓') : ''}</div>
+        </div>`;
+    }).join('');
+    box.scrollTop = box.scrollHeight;
+  }
+
+  setInterval(refreshChat, 3000);
+
+  document.getElementById('msg-form').addEventListener('submit', async (e) => {
     e.preventDefault();
-    await fetch(`${API}/logout`, { method: "POST", credentials: "include" });
-    window.location.href = "index.html";
-  };
+    const input = document.getElementById('msg-input');
+    const content = input.value.trim();
+    if (!content || !currentChatId) return;
+    const r = await api('/messages', {
+      method: 'POST',
+      body: JSON.stringify({ to: currentChatId, content })
+    });
+    if (r.ok) { input.value = ''; await refreshChat(); }
+    else alert(r.data.error || 'Не отправилось');
+  });
+
+  // ---- Друзья ----
+  let searchTimer = null;
+  document.getElementById('friend-search').addEventListener('input', (e) => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => runSearch(e.target.value.trim()), 300);
+  });
+
+  async function runSearch(q) {
+    const box = document.getElementById('search-results');
+    if (q.length < 2) { box.innerHTML = ''; return; }
+    const r = await api('/users/search?q=' + encodeURIComponent(q));
+    if (!r.ok) return;
+    box.innerHTML = r.data.users.map(u => `
+      <li class="friend-item">
+        <span>${escapeHtml(u.nick)}</span>
+        <button class="btn tiny" data-uid="${u.id}">+ Добавить</button>
+      </li>`).join('') || '<li class="chat-empty small">Никого не найдено</li>';
+    box.querySelectorAll('button[data-uid]').forEach(b => {
+      b.addEventListener('click', async () => {
+        const res = await api('/friends/request', {
+          method: 'POST', body: JSON.stringify({ user_id: +b.dataset.uid })
+        });
+        b.textContent = res.ok ? 'Отправлено' : 'Ошибка';
+        b.disabled = true;
+      });
+    });
+  }
+
+  async function loadFriends() {
+    const rq = await api('/friends/requests');
+    if (rq.ok) {
+      const reqBox = document.getElementById('friend-requests');
+      reqBox.innerHTML = rq.data.requests.map(r => `
+        <li class="friend-item">
+          <span>${escapeHtml(r.nick)}</span>
+          <button class="btn tiny" data-req="${r.id}">✓ Принять</button>
+        </li>`).join('') || '<li class="chat-empty small">Заявок нет</li>';
+      reqBox.querySelectorAll('button[data-req]').forEach(b => {
+        b.addEventListener('click', async () => {
+          await api('/friends/accept', { method: 'POST', body: JSON.stringify({ request_id: +b.dataset.req }) });
+          loadFriends();
+          loadChats();
+        });
+      });
+    }
+    const fr = await api('/friends');
+    if (fr.ok) {
+      const listBox = document.getElementById('friends-list');
+      listBox.innerHTML = fr.data.friends.map(f => `
+        <li class="friend-item">
+          <span>${escapeHtml(f.nick)}</span>
+          <button class="btn tiny" data-write="${f.id}" data-nick="${escapeHtml(f.nick)}">Написать</button>
+        </li>`).join('') || '<li class="chat-empty small">Пока никого. Найди друзей через поиск!</li>';
+      listBox.querySelectorAll('button[data-write]').forEach(b => {
+        b.addEventListener('click', () => {
+          openChat(+b.dataset.write, b.dataset.nick);
+          document.querySelector('.menu-item[data-view="chat"]').click();
+        });
+      });
+    }
+  }
+
+  // ---- Выход ----
+  const logoutBtn = document.getElementById('btn-logout');
+  if (logoutBtn) logoutBtn.addEventListener('click', async () => {
+    await api('/logout', { method: 'POST' });
+    window.location.href = 'index.html';
+  });
+
+  // ---- Тема из профиля при загрузке ----
+  api('/profile').then(r => {
+    if (!r.ok) return;
+    let theme = HEX_TO_THEME[r.data.accent_color] || r.data.accent_color || localStorage.getItem('prism-theme') || 'cyan';
+    if (!THEMES[theme]) theme = 'cyan';
+    applyTheme(theme);
+    localStorage.setItem('prism-theme', theme);
+  });
 }
 
-// ================= ЗАПУСК =================
-document.addEventListener("DOMContentLoaded", () => {
-  const body = document.body;
-  if (body.classList.contains("auth-mode")) initAuthPage();
-  else if (body.classList.contains("profile-mode")) initProfilePage();
-  else if (body.classList.contains("dashboard-mode")) initMainPage();
-});
+function escapeHtml(s) {
+  const d = document.createElement('div');
+  d.textContent = s;
+  return d.innerHTML;
+}
