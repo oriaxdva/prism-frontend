@@ -1,51 +1,50 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Prism — вход</title>
-  <link rel="stylesheet" href="style.css" />
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Prism — вход</title>
+<link rel="stylesheet" href="style.css">
 </head>
-<body class="auth-page">
-  <div class="bg-grid"></div>
-  <div class="auth-card glass">
-    <div class="logo big">PRISM</div>
-    <p class="auth-sub">мессенджер для тех, кто в теме</p>
+<body>
+<div class="bg-grid"></div>
+<div class="auth-wrap">
+  <div class="glass auth-card">
+    <div class="auth-logo"><span class="logo-dot"></span>Prism</div>
+    <div class="auth-sub">мессенджер со стеклом и свечением</div>
 
-    <form id="login-form" class="auth-form">
-      <h2>Вход</h2>
-      <input id="login-nick" placeholder="Ник" autocomplete="username" />
-      <input id="login-pass" type="password" placeholder="Пароль" autocomplete="current-password" />
-      <button type="submit" class="btn-accent">Войти</button>
-      <p class="switch-line">Нет аккаунта? <a href="#" id="show-register">Регистрация</a></p>
-    </form>
-
-    <form id="register-form" class="auth-form" style="display:none">
-      <h2>Регистрация</h2>
-      <input id="reg-nick" placeholder="Ник (2-24 символа)" autocomplete="username" />
-      <input id="reg-pass" type="password" placeholder="Пароль (минимум 6)" autocomplete="new-password" />
-      <input id="reg-pass2" type="password" placeholder="Повторите пароль" autocomplete="new-password" />
-      <button type="submit" class="btn-accent">Создать аккаунт</button>
-      <p class="switch-line">Уже с нами? <a href="#" id="show-login">Войти</a></p>
-    </form>
-
-    <div id="recover-block" class="recover-block" style="display:none">
-      <h3>🔐 Запасной вход</h3>
-      <p class="hint">Введите секретный код, заданный в профиле этого аккаунта.</p>
-      <input id="recover-code" type="password" placeholder="Секретный код (минимум 10 символов)" />
-      <button class="btn-accent" id="btn-recover">Войти по коду</button>
+    <div id="login-view">
+      <div class="tabs">
+        <button id="tab-login" class="tab active" onclick="switchAuth('login')">Вход</button>
+        <button id="tab-register" class="tab" onclick="switchAuth('register')">Регистрация</button>
+      </div>
+      <div class="field"><label>Ник</label><input id="login-username" maxlength="24" autocomplete="username"></div>
+      <div class="field"><label>Пароль</label><input id="login-password" type="password" autocomplete="current-password"></div>
+      <div class="field-error" id="login-error"></div>
+      <button id="login-btn" class="btn primary big">Войти</button>
+      <div id="recover-block" class="recover-block hidden">
+        <div class="recover-title">🔐 Запасной вход по секретному коду</div>
+        <div class="field"><label>Секретный код</label><input id="recover-code" type="password"></div>
+        <div class="field-error" id="recover-error"></div>
+        <button id="recover-btn" class="btn primary">Войти по секретному коду</button>
+      </div>
     </div>
 
-    <p class="error-line" id="auth-error"></p>
-    <div class="theme-dots small" id="auth-theme-dots">
-      <button class="dot" data-theme="terminal" title="Неоновый зелёный"></button>
-      <button class="dot" data-theme="cyan" title="Тёмно-циановый"></button>
-      <button class="dot" data-theme="pink" title="Яркий розовый"></button>
-      <button class="dot" data-theme="blue" title="Глубокий синий"></button>
-      <button class="dot" data-theme="red" title="Яростный красный"></button>
-      <button class="dot" data-theme="beet" title="Свекольно-фиолетовый"></button>
+    <div id="register-view" class="hidden">
+      <div class="tabs">
+        <button id="tab-login2" class="tab" onclick="switchAuth('login')">Вход</button>
+        <button id="tab-register2" class="tab active" onclick="switchAuth('register')">Регистрация</button>
+      </div>
+      <div class="field"><label>Ник</label><input id="reg-username" maxlength="24"></div>
+      <div class="field"><label>Пароль (мин. 6)</label><input id="reg-password" type="password"></div>
+      <div class="field"><label>Повтори пароль</label><input id="reg-password2" type="password"></div>
+      <div class="field-error" id="register-error"></div>
+      <button id="register-btn" class="btn primary big">Создать аккаунт</button>
     </div>
+
+    <div class="theme-hint">Тему можно выбрать после входа — панель «Настройки вида» слева</div>
   </div>
-  <script src="app.js"></script>
+</div>
+<script src="app.js"></script>
 </body>
 </html>
