@@ -3,67 +3,64 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>PRISM :: ДОСТУП</title>
+<title>PRISM :: доступ</title>
 <link rel="stylesheet" href="style.css">
 </head>
-<body class="auth-page" data-theme="neon">
-<div class="cyber-bg"></div>
+<body>
+<div class="bg-grid"></div>
+<div class="glow g1"></div><div class="glow g2"></div>
 <div class="scanlines"></div>
-<div class="auth-wrap">
-  <div class="brand">
-    <h1 class="glitch" data-text="PRISM">PRISM</h1>
-    <p class="brand-sub">secure node // терминал доступа v3.0</p>
-  </div>
+
+<main class="auth-wrap">
+  <h1 class="app-title glitch" data-text="PRISM">PRISM</h1>
+  <p class="app-sub">// secure node access v3</p>
   <div class="auth-card glass">
-    <div class="auth-tabs">
-      <button class="auth-tab active" id="tab-login">ВХОД</button>
-      <button class="auth-tab" id="tab-register">РЕГИСТРАЦИЯ</button>
+    <div class="tabs">
+      <button id="tab-login" class="tab active">ВХОД</button>
+      <button id="tab-register" class="tab">РЕГИСТРАЦИЯ</button>
+      <button id="tab-recover" class="tab">ВОССТАНОВЛЕНИЕ</button>
     </div>
-    <form id="view-login" class="auth-form" autocomplete="off">
-      <label class="field"><span>НИК</span>
-        <input id="login-nick" type="text" maxlength="20" required>
-      </label>
-      <label class="field"><span>ПАРОЛЬ</span>
-        <input id="login-pass" type="password" required>
-      </label>
-      <button class="btn primary big full" id="btn-login" type="submit">&gt;&gt; ПОДКЛЮЧИТЬСЯ</button>
-      <div class="auth-links">
-        <button type="button" class="link-btn" id="btn-go-register">нет аккаунта? создать →</button>
-        <button type="button" class="link-btn hidden" id="btn-go-recover">забыл пароль? вход по секретному коду →</button>
-      </div>
+
+    <form id="form-login" class="tab-pane active">
+      <input id="login-nick" class="inp" placeholder="ник" maxlength="20" autocomplete="username">
+      <input id="login-pass" class="inp" type="password" placeholder="пароль" autocomplete="current-password">
+      <button id="login-btn" class="btn primary" type="submit">ВОЙТИ →</button>
     </form>
-    <form id="view-register" class="auth-form hidden" autocomplete="off">
-      <label class="field"><span>НИК</span>
-        <input id="reg-nick" type="text" maxlength="20" required>
-      </label>
-      <label class="field"><span>ПАРОЛЬ</span>
-        <input id="reg-pass" type="password" required>
-      </label>
-      <label class="field"><span>ЕЩЁ РАЗ</span>
-        <input id="reg-pass2" type="password" required>
-      </label>
-      <button class="btn primary big full" id="btn-register" type="submit">&gt;&gt; СОЗДАТЬ АККАУНТ</button>
-      <div class="auth-links">
-        <button type="button" class="link-btn" id="btn-go-login">уже есть аккаунт? войти →</button>
-      </div>
+
+    <form id="form-register" class="tab-pane hidden">
+      <input id="reg-nick" class="inp" placeholder="ник (3-20: латиница, цифры, _)">
+      <input id="reg-pass" class="inp" type="password" placeholder="пароль (8+, буквы и цифры)">
+      <input id="reg-secret" class="inp" type="password" placeholder="секретный код (необязательно, 10+)">
+      <button id="reg-btn" class="btn primary" type="submit">СОЗДАТЬ УЧЁТКУ</button>
     </form>
-    <form id="view-recover" class="auth-form hidden" autocomplete="off">
-      <div class="rec-hint">Вход по секретному коду, который ты задал в профиле. Он не заменяет пароль — после входа смени пароль в настройках.</div>
-      <label class="field"><span>НИК</span>
-        <input id="rec-nick" type="text" maxlength="20" required>
-      </label>
-      <label class="field"><span>СЕКРЕТНЫЙ КОД (мин. 10 символов)</span>
-        <input id="rec-code" type="text" required>
-      </label>
-      <button class="btn primary big full" id="btn-recover" type="submit">&gt;&gt; ВОЙТИ ПО КОДУ</button>
-      <div class="auth-links">
-        <button type="button" class="link-btn" id="btn-go-login2">← вернуться ко входу</button>
-      </div>
+
+    <form id="form-recover" class="tab-pane hidden">
+      <input id="rec-nick" class="inp" placeholder="ник">
+      <input id="rec-secret" class="inp" type="password" placeholder="секретный код">
+      <input id="rec-newpass" class="inp" type="password" placeholder="новый пароль (8+, буквы и цифры)">
+      <button id="rec-btn" class="btn primary" type="submit">СБРОСИТЬ ПАРОЛЬ</button>
     </form>
-    <div class="auth-error hidden" id="auth-error"></div>
+
+    <p id="auth-msg" class="auth-msg"></p>
+    <p class="auth-hint">Забыли пароль? <a id="recover-link" href="#">восстановление по коду</a></p>
   </div>
-  <div class="auth-footer">FERNET · BCRYPT · SESSION GUARD · RATE LIMIT</div>
+  <p class="auth-foot">линия связи зашифрована · хранилище закрыто · изоляция наготове</p>
+</main>
+
+<div id="lockdown-overlay" class="lockdown-overlay hidden">
+  <div class="lockdown-box">
+    <div class="lock-title">⚠ ISOLATION MODE</div>
+    <p id="lock-reason" class="lock-reason"></p>
+    <p class="lock-text">Сервер капсулировал все сессии и закрыл каналы.<br>Для разблокировки подтвердите личность.</p>
+    <input id="lock-nick" class="inp" placeholder="ник" maxlength="20">
+    <input id="lock-pass" class="inp" type="password" placeholder="пароль">
+    <input id="lock-secret" class="inp" type="password" placeholder="секретный код (если задан)">
+    <button id="lock-unlock-btn" class="btn danger">РАЗБЛОКИРОВАТЬ</button>
+    <p id="lock-err" class="lock-err"></p>
+  </div>
 </div>
+
+<div id="toast-box"></div>
 <script src="app.js"></script>
 </body>
 </html>

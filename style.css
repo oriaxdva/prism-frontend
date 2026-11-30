@@ -252,3 +252,153 @@ input:focus, textarea:focus { border-color: var(--c1); box-shadow: 0 0 14px colo
   .members-panel { width: 100%; }
   .split-two { grid-template-columns: 1fr; }
 }
+
+
+/* ============================================================
+   PRISM // compat layer — стили новых элементов.
+   Имена классов сверены с app.js: mine/theirs, list-row,
+   poll-*, cl-*, msg-toolbar, react-*, статус-строка, изоляция.
+   ============================================================ */
+
+/* --- утилиты (app.js вешает их повсюду) --- */
+.mono { font-family: "Consolas", "JetBrains Mono", monospace; }
+.muted { color: var(--dim); }
+.small { font-size: 12px; }
+.small-list { max-height: 200px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+
+/* --- тосты: в исходнике opacity:0 без .show, app.js ставит .gone --- */
+.toast { opacity: 1; transform: none; }
+.toast.gone { opacity: 0; transform: translateX(30px); }
+
+/* --- строки списков: app.js использует .list-row --- */
+.list-row { display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 8px; cursor: pointer; border: 1px solid transparent; transition: .15s; }
+.list-row:hover { background: rgba(255,255,255,.05); }
+.list-row.active { border-color: var(--c1); background: color-mix(in srgb, var(--c1) 7%, transparent); }
+.list-row label { display: flex; align-items: center; gap: 8px; cursor: pointer; width: 100%; }
+.list-row input[type="checkbox"], .cl-row input, #forward-list input { width: auto; flex: none; }
+.chat-name { font-weight: 700; font-size: 14px; color: var(--text); }
+.badge.ttl { background: transparent; color: var(--c2); border: 1px dashed color-mix(in srgb, var(--c2) 60%, transparent); box-shadow: none; animation: none; }
+
+/* --- лента активности на главной --- */
+.activity-row { display: flex; align-items: baseline; gap: 10px; padding: 9px 6px; border-bottom: 1px dashed rgba(255,255,255,.08); cursor: pointer; transition: .15s; }
+.activity-row:hover { background: rgba(255,255,255,.04); }
+.act-title { color: var(--c1); font-weight: 700; flex: none; text-shadow: 0 0 6px color-mix(in srgb, var(--c1) 40%, transparent); }
+.act-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.activity-row .muted { flex: none; font-size: 10px; }
+
+/* --- сообщения: app.js ставит mine/theirs прямо на .msg --- */
+.msg.mine { margin-left: auto; background: linear-gradient(135deg, color-mix(in srgb, var(--c1) 22%, transparent), color-mix(in srgb, var(--c2) 16%, transparent)); border: 1px solid color-mix(in srgb, var(--c1) 45%, transparent); border-bottom-right-radius: 3px; }
+.msg.theirs { margin-right: auto; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.1); border-bottom-left-radius: 3px; }
+.msg.deleted { opacity: .75; }
+.msg.selected { outline: 2px solid var(--c1); outline-offset: 2px; box-shadow: 0 0 16px color-mix(in srgb, var(--c1) 40%, transparent); }
+.msg-head { font-size: 11px; color: var(--c2); font-weight: 700; margin-bottom: 3px; opacity: .9; }
+.msg-img { max-width: 100%; max-height: 320px; border-radius: 8px; border: 1px solid color-mix(in srgb, var(--c1) 35%, transparent); margin: 4px 0; cursor: zoom-in; transition: .2s; display: block; }
+.msg-img:hover { box-shadow: 0 0 14px color-mix(in srgb, var(--c1) 45%, transparent); }
+
+/* --- тулбар сообщения (реакция, закрепить, переслать, правка, удалить) --- */
+.msg-toolbar { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+.tool-btn { background: rgba(0,0,0,.35); border: 1px solid color-mix(in srgb, var(--c1) 30%, transparent); color: var(--text); border-radius: 6px; padding: 3px 9px; font-size: 11px; cursor: pointer; font-family: "Consolas", monospace; letter-spacing: .04em; transition: .15s; }
+.tool-btn:hover { border-color: var(--c1); box-shadow: 0 0 10px color-mix(in srgb, var(--c1) 35%, transparent); }
+.tool-btn.danger { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 45%, transparent); }
+.tool-btn.danger:hover { background: color-mix(in srgb, var(--danger) 15%, transparent); box-shadow: 0 0 10px color-mix(in srgb, var(--danger) 35%, transparent); }
+
+/* --- реакции --- */
+.react-row { display: flex; gap: 5px; margin-top: 6px; flex-wrap: wrap; }
+.react-chip { background: rgba(0,0,0,.35); border: 1px solid color-mix(in srgb, var(--c1) 30%, transparent); color: var(--text); border-radius: 12px; padding: 2px 8px; font-size: 12px; cursor: pointer; transition: .15s; }
+.react-chip:hover { border-color: var(--c1); }
+.react-chip.mine { border-color: var(--c1); box-shadow: 0 0 8px color-mix(in srgb, var(--c1) 40%, transparent); }
+#react-pop { position: fixed; z-index: 60; display: flex; gap: 6px; padding: 8px 10px; background: var(--panel); border: 1px solid var(--c1); border-radius: 10px; box-shadow: 0 0 20px color-mix(in srgb, var(--c1) 40%, transparent); backdrop-filter: blur(10px); }
+.react-opt { background: none; border: none; font-size: 20px; cursor: pointer; transition: .15s; }
+.react-opt:hover { transform: scale(1.3); }
+
+/* --- опросы --- */
+.poll-box { background: rgba(0,0,0,.3); border: 1px solid color-mix(in srgb, var(--c1) 25%, transparent); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 7px; }
+.poll-q { font-size: 13px; color: var(--c1); text-shadow: 0 0 8px color-mix(in srgb, var(--c1) 40%, transparent); }
+.poll-row { position: relative; display: flex; align-items: center; border: 1px solid rgba(255,255,255,.08); border-radius: 6px; overflow: hidden; cursor: pointer; min-height: 26px; transition: .15s; }
+.poll-row:hover { border-color: var(--c1); }
+.poll-bar { position: absolute; top: 0; bottom: 0; left: 0; background: color-mix(in srgb, var(--c1) 22%, transparent); transition: width .4s ease; }
+.poll-bar.mine { background: linear-gradient(90deg, color-mix(in srgb, var(--c2) 35%, transparent), color-mix(in srgb, var(--c1) 30%, transparent)); box-shadow: 0 0 12px color-mix(in srgb, var(--c2) 40%, transparent); }
+.poll-lbl { position: relative; z-index: 1; padding: 4px 10px; font-size: 12px; }
+
+/* --- чек-листы --- */
+.cl-box { background: rgba(0,0,0,.3); border: 1px solid color-mix(in srgb, var(--c1) 25%, transparent); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+.cl-row { display: flex; align-items: center; gap: 9px; padding: 3px 2px; font-size: 13px; cursor: pointer; transition: .15s; }
+.cl-row:hover { color: var(--c1); }
+.cl-row.done span { text-decoration: line-through; color: var(--dim); }
+.cl-row input[type="checkbox"] { accent-color: var(--ok); width: auto; flex: none; }
+
+/* --- композер: поля опроса/чек-листа, селекты --- */
+select, select.inp { appearance: none; background: rgba(0,0,0,.35); color: var(--text); border: 1px solid color-mix(in srgb, var(--c1) 30%, transparent); border-radius: 6px; padding: 10px 12px; font-size: 14px; outline: none; cursor: pointer; transition: .2s; }
+select:focus, select.inp:focus { border-color: var(--c1); box-shadow: 0 0 14px color-mix(in srgb, var(--c1) 35%, transparent); }
+.inp { width: 100%; padding: 10px 12px; color: var(--text); background: rgba(0,0,0,.35); border: 1px solid color-mix(in srgb, var(--c1) 30%, transparent); border-radius: 6px; outline: none; font-size: 14px; margin-bottom: 8px; transition: .2s; }
+.inp:focus { border-color: var(--c1); box-shadow: 0 0 14px color-mix(in srgb, var(--c1) 35%, transparent); }
+.poll-opt-inp { margin-bottom: 6px; }
+
+/* --- статус-строка --- */
+.status-bar, #status-bar { display: flex; align-items: center; gap: 14px; padding: 6px 16px; font-family: "Consolas", monospace; font-size: 11px; letter-spacing: .08em; color: var(--dim); border-bottom: 1px solid color-mix(in srgb, var(--c1) 20%, transparent); background: rgba(0,0,0,.35); }
+.status-bar span, #status-bar span { white-space: nowrap; }
+#status-nick { color: var(--c1); text-shadow: 0 0 8px color-mix(in srgb, var(--c1) 50%, transparent); }
+#status-link.ok { color: var(--ok); text-shadow: 0 0 6px color-mix(in srgb, var(--ok) 60%, transparent); }
+#status-link.warn { color: #ffb020; }
+#status-link.err { color: var(--danger); text-shadow: 0 0 6px color-mix(in srgb, var(--danger) 60%, transparent); }
+#status-clock { margin-left: auto; }
+#status-timer { color: var(--c2); text-shadow: 0 0 6px color-mix(in srgb, var(--c2) 50%, transparent); }
+#status-lock { color: var(--danger); animation: flicker 1.5s infinite; }
+
+/* --- планка закреплённых --- */
+.pin-bar, #pin-bar { display: flex; align-items: center; gap: 8px; padding: 7px 12px; border: 1px dashed color-mix(in srgb, var(--c2) 55%, transparent); background: color-mix(in srgb, var(--c2) 7%, transparent); border-radius: 8px; font-size: 12px; }
+#pin-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#pin-prev, #pin-next, #pin-close { background: none; border: 1px solid color-mix(in srgb, var(--c2) 40%, transparent); color: var(--c2); border-radius: 6px; padding: 2px 9px; cursor: pointer; font-family: "Consolas", monospace; transition: .15s; }
+#pin-prev:hover, #pin-next:hover { background: color-mix(in srgb, var(--c2) 15%, transparent); }
+#pin-close:hover { background: color-mix(in srgb, var(--danger) 20%, transparent); border-color: var(--danger); color: var(--danger); }
+
+/* --- панель выделения для пересылки --- */
+#selection-bar { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border: 1px solid color-mix(in srgb, var(--c1) 45%, transparent); background: color-mix(in srgb, var(--c1) 8%, transparent); border-radius: 8px; }
+#selection-count { font-family: "Consolas", monospace; font-size: 12px; color: var(--c1); }
+
+/* --- скрепка: имя выбранного файла --- */
+#attach-name { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border: 1px dashed color-mix(in srgb, var(--c1) 45%, transparent); border-radius: 14px; font-size: 11px; color: var(--c1); background: rgba(0,0,0,.3); }
+
+/* --- результаты поиска (Ctrl+K) --- */
+#user-results { display: flex; flex-direction: column; gap: 4px; max-height: 260px; overflow-y: auto; padding: 8px; }
+
+/* --- режим изоляции --- */
+#lockdown-overlay { position: fixed; inset: 0; z-index: 200; display: flex; align-items: center; justify-content: center; background: radial-gradient(ellipse at center, rgba(70,4,14,.92), rgba(4,0,2,.98)); backdrop-filter: blur(6px); }
+#lockdown-overlay .lockdown-box { width: min(430px, 92vw); padding: 28px; border: 1px solid color-mix(in srgb, var(--danger) 60%, transparent); border-radius: 12px; background: rgba(12,2,5,.88); box-shadow: 0 0 40px color-mix(in srgb, var(--danger) 35%, transparent); display: flex; flex-direction: column; gap: 12px; animation: slideUp .3s ease; }
+#lockdown-overlay h2 { font-family: "Consolas", monospace; font-size: 20px; color: var(--danger); letter-spacing: .2em; text-shadow: 0 0 14px var(--danger); animation: flicker 3s infinite; }
+#lockdown-overlay .lock-sub { font-size: 12px; color: #ffb3c0; opacity: .8; }
+#lock-reason { font-size: 12px; color: #ffb3c0; border-left: 3px solid var(--danger); padding: 8px 10px; }
+#lockdown-overlay input { border-color: color-mix(in srgb, var(--danger) 45%, transparent); }
+#lockdown-overlay input:focus { border-color: var(--danger); box-shadow: 0 0 14px color-mix(in srgb, var(--danger) 40%, transparent); }
+#lock-err { color: #ffb3c0; font-size: 12px; min-height: 16px; }
+#lock-unlock-btn { width: 100%; }
+
+/* --- паник-кнопка --- */
+#panic-btn { animation: panicPulse 2.2s ease-in-out infinite; }
+@keyframes panicPulse {
+  0%, 100% { box-shadow: 0 0 8px color-mix(in srgb, var(--danger) 40%, transparent); }
+  50% { box-shadow: 0 0 22px color-mix(in srgb, var(--danger) 70%, transparent); }
+}
+
+/* --- панель безопасности: severity журнала --- */
+.log-row.sev-info { color: var(--dim); }
+.log-row.sev-warn { color: #ffb020; }
+.log-row.sev-crit { color: var(--danger); text-shadow: 0 0 8px color-mix(in srgb, var(--danger) 50%, transparent); }
+#lockdown-state { font-family: "Consolas", monospace; color: var(--c1); }
+#threat-count { font-family: "Consolas", monospace; color: var(--c2); }
+
+/* --- темы: app.js ставит классы theme-* на body --- */
+body.theme-neon     { --c1: #00f0ff; --c2: #ff2bd6; --bg: #05070d; --panel: rgba(10,16,28,.72); --text: #d7f6ff; --dim: #6d8ea3; }
+body.theme-matrix   { --c1: #00ff66; --c2: #a8ff60; --bg: #030805; --panel: rgba(6,16,10,.75);  --text: #c9ffd8; --dim: #4f8f66; }
+body.theme-synthwave{ --c1: #ff71ce; --c2: #01cdfe; --bg: #0d0518; --panel: rgba(20,8,32,.75);  --text: #ffe3f9; --dim: #8a6da8; }
+body.theme-ember    { --c1: #ff9f1c; --c2: #ff3b30; --bg: #0d0703; --panel: rgba(26,14,4,.75);  --text: #ffe8cf; --dim: #9c7a52; }
+body.theme-ice      { --c1: #7fd7ff; --c2: #b3e5fc; --bg: #04080f; --panel: rgba(8,16,28,.75);  --text: #e4f4ff; --dim: #628aa8; }
+body.theme-aqua     { --c1: #00e5ff; --c2: #7c4dff; --bg: #020810; --panel: rgba(4,14,26,.75);  --text: #d8f8ff; --dim: #5f8fa8; }
+
+/* --- точки тем: app.js даёт data-theme="theme-neon" (с префиксом) --- */
+.theme-dot.theme-neon     { background: linear-gradient(135deg, #00f0ff, #ff2bd6); }
+.theme-dot.theme-matrix   { background: linear-gradient(135deg, #00ff66, #0f3d1f); }
+.theme-dot.theme-synthwave{ background: linear-gradient(135deg, #ff71ce, #01cdfe); }
+.theme-dot.theme-ember    { background: linear-gradient(135deg, #ff9f1c, #ff3b30); }
+.theme-dot.theme-ice      { background: linear-gradient(135deg, #7fd7ff, #b3e5fc); }
+.theme-dot.theme-aqua     { background: linear-gradient(135deg, #00e5ff, #7c4dff); }
