@@ -3,64 +3,97 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>PRISM :: доступ</title>
+<title>PRISM // access</title>
 <link rel="stylesheet" href="style.css">
 </head>
-<body>
-<div class="bg-grid"></div>
-<div class="glow g1"></div><div class="glow g2"></div>
+<body class="theme-neon">
+<div class="cyber-bg"></div>
 <div class="scanlines"></div>
 
 <main class="auth-wrap">
-  <h1 class="app-title glitch" data-text="PRISM">PRISM</h1>
-  <p class="app-sub">// secure node access v3</p>
-  <div class="auth-card glass">
-    <div class="tabs">
-      <button id="tab-login" class="tab active">ВХОД</button>
-      <button id="tab-register" class="tab">РЕГИСТРАЦИЯ</button>
-      <button id="tab-recover" class="tab">ВОССТАНОВЛЕНИЕ</button>
-    </div>
+  <header class="brand">
+    <h1 class="glitch">PRISM</h1>
+    <p class="brand-sub">// secure node access v3</p>
+  </header>
 
-    <form id="form-login" class="tab-pane active">
-      <input id="login-nick" class="inp" placeholder="ник" maxlength="20" autocomplete="username">
-      <input id="login-pass" class="inp" type="password" placeholder="пароль" autocomplete="current-password">
-      <button id="login-btn" class="btn primary" type="submit">ВОЙТИ →</button>
+  <section class="auth-card glass">
+    <nav class="auth-tabs">
+      <button type="button" id="tab-login" class="auth-tab active">ВХОД</button>
+      <button type="button" id="tab-register" class="auth-tab">РЕГИСТРАЦИЯ</button>
+      <button type="button" id="tab-recover" class="auth-tab">ВОССТАНОВЛЕНИЕ</button>
+    </nav>
+
+    <form id="form-login" autocomplete="off">
+      <label class="field"><span>ник</span>
+        <input id="login-nick" type="text" maxlength="32" placeholder="DATAKILLER" required>
+      </label>
+      <label class="field"><span>пароль</span>
+        <input id="login-pass" type="password" maxlength="128" placeholder="••••••••••" required>
+      </label>
+      <button type="submit" class="btn primary big full">ВОЙТИ →</button>
+      <div class="auth-links">
+        <button type="button" id="recover-link" class="link-btn">Забыли пароль? Восстановление по коду</button>
+      </div>
     </form>
 
-    <form id="form-register" class="tab-pane hidden">
-      <input id="reg-nick" class="inp" placeholder="ник (3-20: латиница, цифры, _)">
-      <input id="reg-pass" class="inp" type="password" placeholder="пароль (8+, буквы и цифры)">
-      <input id="reg-secret" class="inp" type="password" placeholder="секретный код (необязательно, 10+)">
-      <button id="reg-btn" class="btn primary" type="submit">СОЗДАТЬ УЧЁТКУ</button>
+    <form id="form-register" class="hidden" autocomplete="off">
+      <p class="rec-hint">секретный код нужен для восстановления доступа и разблокировки изоляции</p>
+      <label class="field"><span>ник</span>
+        <input id="reg-nick" type="text" maxlength="32" placeholder="придумай ник" required>
+      </label>
+      <label class="field"><span>пароль</span>
+        <input id="reg-pass" type="password" maxlength="128" placeholder="минимум 8 символов" required>
+      </label>
+      <label class="field"><span>секретный код</span>
+        <input id="reg-secret" type="password" maxlength="128" placeholder="необязательно, 10+">
+      </label>
+      <button type="submit" class="btn primary big full">СОЗДАТЬ УЧЁТКУ</button>
     </form>
 
-    <form id="form-recover" class="tab-pane hidden">
-      <input id="rec-nick" class="inp" placeholder="ник">
-      <input id="rec-secret" class="inp" type="password" placeholder="секретный код">
-      <input id="rec-newpass" class="inp" type="password" placeholder="новый пароль (8+, буквы и цифры)">
-      <button id="rec-btn" class="btn primary" type="submit">СБРОСИТЬ ПАРОЛЬ</button>
+    <form id="form-recover" class="hidden" autocomplete="off">
+      <p class="rec-hint">восстановление по секретному коду: ник + код + новый пароль</p>
+      <label class="field"><span>ник</span>
+        <input id="rec-nick" type="text" maxlength="32" required>
+      </label>
+      <label class="field"><span>секретный код</span>
+        <input id="rec-secret" type="password" maxlength="128" required>
+      </label>
+      <label class="field"><span>новый пароль</span>
+        <input id="rec-newpass" type="password" maxlength="128" required>
+      </label>
+      <button type="submit" class="btn primary big full">СБРОСИТЬ ПАРОЛЬ</button>
     </form>
 
-    <p id="auth-msg" class="auth-msg"></p>
-    <p class="auth-hint">Забыли пароль? <a id="recover-link" href="#">восстановление по коду</a></p>
-  </div>
-  <p class="auth-foot">линия связи зашифрована · хранилище закрыто · изоляция наготове</p>
+    <p id="auth-msg" class="auth-error" hidden></p>
+  </section>
+
+  <footer class="auth-footer">
+    линия связи зашифрована · хранилище закрыто · изоляция наготове
+  </footer>
 </main>
 
+<!-- оверлей режима изоляции -->
 <div id="lockdown-overlay" class="lockdown-overlay hidden">
-  <div class="lockdown-box">
-    <div class="lock-title">⚠ ISOLATION MODE</div>
-    <p id="lock-reason" class="lock-reason"></p>
-    <p class="lock-text">Сервер капсулировал все сессии и закрыл каналы.<br>Для разблокировки подтвердите личность.</p>
-    <input id="lock-nick" class="inp" placeholder="ник" maxlength="20">
-    <input id="lock-pass" class="inp" type="password" placeholder="пароль">
-    <input id="lock-secret" class="inp" type="password" placeholder="секретный код (если задан)">
-    <button id="lock-unlock-btn" class="btn danger">РАЗБЛОКИРОВАТЬ</button>
-    <p id="lock-err" class="lock-err"></p>
+  <div class="lockdown-box glass">
+    <h2 class="lockdown-title glitch">ISOLATION MODE</h2>
+    <p class="lockdown-reason">причина: <span id="lock-reason">аномальная активность</span></p>
+    <p id="lockdown-state" class="lockdown-state mono">все сессии капсулированы · каналы закрыты</p>
+    <label class="field"><span>ник</span>
+      <input id="lock-nick" type="text" maxlength="32">
+    </label>
+    <label class="field"><span>пароль</span>
+      <input id="lock-pass" type="password" maxlength="128">
+    </label>
+    <label class="field"><span>секретный код</span>
+      <input id="lock-secret" type="password" maxlength="128" placeholder="если задан">
+    </label>
+    <button id="lock-unlock-btn" class="btn danger big full">РАЗБЛОКИРОВАТЬ</button>
+    <p id="lock-err" class="lock-err" hidden></p>
   </div>
 </div>
 
-<div id="toast-box"></div>
+<div id="toast-box" class="toast-wrap"></div>
+
 <script src="app.js"></script>
 </body>
 </html>
